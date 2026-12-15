@@ -4,7 +4,11 @@
     "me": {
       "name": "My own brand",
       "slackChannels": [],
-      "bufferTag": "Personal"
+      "bufferChannelIds": [
+        "5b5f2ae46e8b8ba5440939cf",
+        "69c201e6af47dacb694af2ec",
+        "6a467e925ab6d2f10698395b"
+      ]
     }
   }
 }
