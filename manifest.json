@@ -1,0 +1,52 @@
+{
+  "display_information": {
+    "name": "Solo Kit (dev)",
+    "description": "Send client messages and files to Buffer Ideas, and track monthly retainers.",
+    "background_color": "#231f20"
+  },
+  "features": {
+    "app_home": {
+      "home_tab_enabled": false,
+      "messages_tab_enabled": true,
+      "messages_tab_read_only_enabled": true
+    },
+    "bot_user": {
+      "display_name": "Solo Kit",
+      "always_online": true
+    },
+    "shortcuts": [
+      {
+        "name": "Send to Buffer",
+        "type": "message",
+        "callback_id": "send_to_buffer",
+        "description": "Save this message and its files as a Buffer idea"
+      }
+    ],
+    "slash_commands": [
+      {
+        "command": "/retainer",
+        "description": "Posts delivered vs. promised this month",
+        "usage_hint": "[client] [recap] [last]",
+        "should_escape": false
+      }
+    ]
+  },
+  "oauth_config": {
+    "scopes": {
+      "bot": [
+        "commands",
+        "chat:write",
+        "files:read",
+        "users:read"
+      ]
+    }
+  },
+  "settings": {
+    "interactivity": {
+      "is_enabled": true
+    },
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": true,
+    "token_rotation_enabled": false
+  }
+}
