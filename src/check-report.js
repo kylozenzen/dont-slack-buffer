@@ -1,0 +1,54 @@
+// Plain-text health check: is every setting there, does the Buffer key work, does each client resolve?
+import { monthRange } from './dates.js';
+import { fetchMonth, summarize, statusLine } from './retainer.js';
+
+const NEEDED = ['SLACK_BOT_TOKEN', 'SLACK_SIGNING_SECRET', 'BUFFER_API_KEY', 'BUFFER_ORG_ID'];
+
+export async function checkReport({ env, getConfig, getBuffer, now = new Date() }) {
+  const lines = [];
+  let problems = 0;
+
+  for (const name of NEEDED) {
+    const set = Boolean(env[name]);
+    if (!set) problems++;
+    lines.push(`${set ? '✓' : '✗'} ${name}${set ? '' : ' is missing'}`);
+  }
+  if (problems) {
+    lines.push('', 'Add the missing settings in Netlify (Site configuration → Environment variables), then redeploy.');
+    return { ok: false, text: lines.join('\n') };
+  }
+
+  let config;
+  try {
+    config = getConfig();
+    lines.push(`✓ ${Object.keys(config.clients).length} client(s) loaded · time zone ${config.timezone}`);
+  } catch (e) {
+    lines.push(`✗ Clients: ${e.message}`);
+    return { ok: false, text: lines.join('\n') };
+  }
+
+  const buffer = getBuffer();
+  try {
+    const tags = await buffer.listTags();
+    lines.push(`✓ Buffer key works · tags: ${tags.map((t) => t.name).join(', ') || 'none yet'}`);
+  } catch (e) {
+    lines.push(`✗ Buffer: ${e.message}`);
+    return { ok: false, text: lines.join('\n') };
+  }
+
+  const range = monthRange(now, config.timezone);
+  lines.push('', `${range.label}:`);
+  for (const [key, client] of Object.entries(config.clients)) {
+    try {
+      const { posts, warning } = await fetchMonth({ client, buffer, range });
+      const s = summarize({ posts, target: client.postsPerMonth, range, now });
+      lines.push(`  [${key}] ${statusLine(client.name, s).replace(/[*_]|:[a-z_]+:/g, '').replace(/\s+/g, ' ').trim()}`);
+      if (warning) { problems++; lines.push(`     ! ${warning}`); }
+    } catch (e) {
+      problems++;
+      lines.push(`  [${key}] ✗ ${e.message}`);
+    }
+  }
+  lines.push('', problems ? `${problems} thing(s) to fix.` : 'All set.');
+  return { ok: problems === 0, text: lines.join('\n') };
+}

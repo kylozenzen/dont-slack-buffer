@@ -1,10 +1,10 @@
-# Slack Solo Kit (working name)
+# dont-slack-buffer
 
-Two Slack tools for solo creators who run client social on Buffer.
+Two Slack tools for solo creators who run client social on Buffer. It's hosted on Netlify, so it's always on and nothing runs on your computer.
 
-**Send to Buffer** (message shortcut). Use it on any message, like a client dropping photos with "we launch Friday". You get a short form:
-the client is pre-picked from the channel, the title and notes are filled in from the message, and you choose which files to attach.
-When you save, the files go up to Buffer and a Buffer **Idea** is created, tagged for that client, with a link back to the Slack message.
+**Send to Buffer** (message shortcut). On any message, like a client dropping photos with "we launch Friday", choose **⋯ → Send to Buffer**.
+The form that opens has the client pre-picked from the channel and the title and notes filled in, and you choose which files to attach.
+When you save, the files upload to Buffer and a Buffer **Idea** is created, tagged for that client, with a link back to the Slack message.
 You get a private receipt in the channel.
 
 **/retainer** (slash command). Shows posts delivered vs. promised this month.
@@ -16,79 +16,91 @@ You get a private receipt in the channel.
 /retainer acme recap last  same, for last month
 ```
 
-Each client gets one status:
-
-| Status | Meaning |
-|---|---|
-| ✅ Delivered | Target hit |
-| 🟢 Covered | Everything else is scheduled |
-| 🟡 On pace | Within one post of where you should be, with *N still to schedule* |
-| 🔴 Behind | More than one post behind pace |
-
-Runs on Bolt for JavaScript in Socket Mode, so you don't need a public URL or server to try it.
-
 ---
 
-## Quick start in the browser (GitHub Codespaces)
-1. On this repo's page: **Code → Codespaces → Create codespace on main**.
-2. Wait for the setup to finish. It installs everything and opens `.env` and `clients.json` for you.
-3. Fill those two files in (steps 1–3 below explain where each value comes from).
-4. In the terminal at the bottom, run `npm run check` and then `npm start`.
+## Setup (all in the browser, about 20 minutes)
 
-The bot runs only while the codespace is open. After a stretch of inactivity it stops. Reopen it and run `npm start` again.
+### 1. Deploy to Netlify
+1. In Netlify, go to **Add new site → Import an existing project → GitHub** and pick **dont-slack-buffer**.
+2. Leave the build settings as they are (`netlify.toml` fills them in), then click **Deploy**.
+3. Note your site address, like `something-random.netlify.app`. You can rename it under **Site configuration → Change site name**.
 
-## Setup (about 15 minutes)
+### 2. Create the Slack app
+1. Copy `manifest.json` and replace **both** `YOUR-SITE` with your Netlify site name.
+2. Go to api.slack.com/apps → **Create New App** → **From an app manifest**. Pick your workspace and paste the edited manifest.
+   - Already made the app earlier? Open it → **App Manifest**, paste the new one over the old, and save.
+3. **Install App → Install to Workspace → Allow.** Copy the **Bot User OAuth Token** (`xoxb-…`).
+4. **Basic Information → App Credentials** → copy the **Signing Secret**.
 
-### 1. Create the Slack app
-1. Go to api.slack.com/apps → **Create New App** → **From an app manifest**. Pick your workspace, then paste `manifest.json`.
-2. **Basic Information → App-Level Tokens** → generate a token with the `connections:write` scope. That's your `SLACK_APP_TOKEN` (`xapp-…`).
-3. **Install App** → install to your workspace. Copy the **Bot User OAuth Token**. That's your `SLACK_BOT_TOKEN` (`xoxb-…`).
+### 3. Get the Buffer key
+Create a key at publish.buffer.com/settings/api. It needs to read posts and tags, write ideas, and upload assets. You'll also need your organization ID.
 
-### 2. Get a Buffer API key
-1. At publish.buffer.com/settings/api, create a key that can read posts and tags, write ideas, and write assets. File uploads need `assets:write`.
-2. Get your organization ID. If you already use it elsewhere, use the same ID.
+### 4. Add the settings in Netlify
+Go to **Site configuration → Environment variables → Add a variable**. Tick "Contains secret values" for the secret ones.
 
-### 3. Configure
-```bash
-cp .env.example .env              # paste the tokens + Buffer key/org ID
-cp clients.example.json clients.json
-npm install
+| Key | Value |
+|---|---|
+| `SLACK_BOT_TOKEN` | the `xoxb-…` token |
+| `SLACK_SIGNING_SECRET` | the Signing Secret |
+| `BUFFER_API_KEY` | your Buffer key |
+| `BUFFER_ORG_ID` | your Buffer organization ID |
+| `CHECK_KEY` | any password you make up (it unlocks the check page) |
+
+Then go to **Deploys → Trigger deploy → Deploy site**. New settings only apply after a deploy.
+
+### 5. Add your clients
+Edit `clients.json` right on GitHub: open the file, click the pencil, change it, then **Commit changes**. Netlify redeploys on its own.
+
+```json
+{
+  "timezone": "America/Chicago",
+  "clients": {
+    "acme": {
+      "name": "Acme Coffee",
+      "slackChannels": ["C0123ABCDEF"],
+      "bufferTag": "Acme",
+      "postsPerMonth": 12
+    }
+  }
+}
 ```
-In `clients.json`, add one entry per client:
 
 | Field | What it's for |
 |---|---|
 | key (`"acme"`) | What you type after `/retainer`. Lowercase letters, numbers and dashes. |
-| `slackChannels` | Channel IDs that pre-select this client. To find one, open the channel → name at top → ID at the bottom. |
-| `bufferTag` | Name of the Buffer tag you put on this client's posts and ideas. Not case-sensitive. |
-| `bufferChannelIds` | Use these instead of a tag, or with one, when a client has their own Buffer channels. Both together means "tagged AND on these channels". |
+| `slackChannels` | Channel IDs that pre-select this client. In Slack, click the channel name; the ID is at the bottom of the About tab. |
+| `bufferTag` | The Buffer tag you put on this client's posts and ideas. Not case-sensitive. |
+| `bufferChannelIds` | Use these instead of a tag (or with one) when the client has their own Buffer channels. |
 | `postsPerMonth` | The retainer target. Leave it out to just see counts. |
 
-### 4. Check, then run
-```bash
-npm run check   # confirms the Buffer key works and every client's tag/channel resolves
-npm start
-```
+See `clients.example.json` for more examples.
 
-### 5. Use it
-- Invite the bot to each client channel (`/invite @Solo Kit`). Without that it can't download files from there.
-- On any message, open **⋯ → Send to Buffer**. If it isn't listed, find it under "More message shortcuts".
+### 6. Check it
+Open `https://YOUR-SITE.netlify.app/check?key=YOUR_CHECK_KEY`. The page lists any missing setting, whether the Buffer key works, and each client's numbers for this month. It's read-only.
+
+### 7. Use it
+- In Slack, run `/invite @Solo Kit` in each client channel. The bot can't download files from channels it isn't in.
+- On any message, open **⋯ → Send to Buffer**. If it isn't listed, look under "More message shortcuts".
+- Type `/retainer`.
 
 ---
 
 ## Good to know
-- **Testing so far.** Field names come from Buffer's public API reference. The test suite (`npm test`, 30 tests) uses mocked Slack and Buffer, so it hasn't run against a live account yet. Run `npm run check` first; it reads real data and changes nothing.
-- **Slack Connect channels.** Some client orgs don't allow outside apps in shared channels. If the bot can't be added, forward the message into one of your own channels and run Send to Buffer there.
-- **What counts as a post.** `/retainer` counts Buffer posts. One update sent to three networks counts as three. Failed posts are flagged and not counted.
-- **Files.** Images (10 MB), GIFs (15 MB), videos and PDFs (up to 100 MB here). Anything else is listed as skipped in the form. Buffer deletes uploaded files that aren't attached within 7 days, but this attaches them right away.
+- **Timing.** Slack needs an answer within 3 seconds. The bot answers right away, then finishes uploads and Buffer lookups in the next few seconds (Netlify allows 30). Photos, GIFs, PDFs and short clips fit easily. A very large video can run out of time, and the receipt will say if that happens.
+- **Testing.** It's tested with mocked Slack and Buffer (40 tests, run on every deploy, so a broken change won't go live). The first real run against your account is the check page.
+- **Slack Connect.** Some client orgs block outside apps in shared channels. If the bot can't be added, forward the message into a channel of your own and run Send to Buffer there.
+- **What counts as a post.** `/retainer` counts Buffer posts, so one update sent to three networks counts as three. Failed posts are flagged and not counted.
 - **Plan limits.** If your Buffer plan caps ideas, the receipt shows Buffer's message. If tags aren't on your plan, use `bufferChannelIds`.
+- **Logs.** If something fails, look in Netlify → **Logs → Functions → slack**.
 
 ## Files
 ```
-src/app.js       Slack wiring (shortcut, modal, /retainer)
-src/catcher.js   Send to Buffer: form, Slack→plain text, file download/upload, idea
-src/retainer.js  /retainer: month filter, pace math, status + recap messages
-src/buffer.js    Buffer GraphQL + uploads client
-src/dates.js     Time-zone-aware month ranges (handles DST)
-src/check.js     npm run check
+netlify/functions/slack.mjs  Slack's endpoint (/slack): checks the signature, replies, then does the work
+netlify/functions/check.mjs  /check?key=… setup report
+src/router.js                What happens for each kind of Slack request
+src/catcher.js               Send to Buffer: form, Slack→plain text, file download/upload, idea
+src/retainer.js              /retainer: month filter, pace math, status + recap messages
+src/buffer.js                Buffer GraphQL + uploads client
+src/dates.js                 Time-zone-aware month ranges (handles DST)
+clients.json                 Your clients
 ```

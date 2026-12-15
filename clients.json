@@ -1,0 +1,10 @@
+{
+  "timezone": "America/Chicago",
+  "clients": {
+    "me": {
+      "name": "My own brand",
+      "slackChannels": [],
+      "bufferTag": "Personal"
+    }
+  }
+}
