@@ -38,11 +38,21 @@
         "commands",
         "chat:write",
         "files:read",
-        "users:read"
+        "users:read",
+        "reactions:read",
+        "reactions:write",
+        "channels:history",
+        "groups:history"
       ]
     }
   },
   "settings": {
+    "event_subscriptions": {
+      "request_url": "https://dontslackbuffer.netlify.app/slack",
+      "bot_events": [
+        "reaction_added"
+      ]
+    },
     "interactivity": {
       "is_enabled": true,
       "request_url": "https://dontslackbuffer.netlify.app/slack"

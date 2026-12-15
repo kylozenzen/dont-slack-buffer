@@ -5,6 +5,7 @@ import {
   SHORTCUT_ID, MODAL_ID, buildModal, parseSubmission, validateSubmission, runCatch, receiptText,
 } from './catcher.js';
 import { handleRetainer } from './retainer.js';
+import { skipReason, handleReaction } from './reactions.js';
 
 const ok = (body = '', contentType = 'text/plain') => ({ status: 200, body, contentType });
 const json = (obj) => ok(JSON.stringify(obj), 'application/json');
@@ -53,6 +54,42 @@ export async function handleSlack({
     now,
   });
   if (!verified) return { status: 401, body: 'Not from Slack', contentType: 'text/plain' };
+
+  // ---- Events API (JSON body): URL check + 📌 reactions -----------------------
+  if (rawBody.trimStart().startsWith('{')) {
+    let body;
+    try {
+      body = JSON.parse(rawBody);
+    } catch {
+      return { status: 400, body: 'Bad JSON', contentType: 'text/plain' };
+    }
+    if (body.type === 'url_verification') return json({ challenge: body.challenge });
+    // Slack resends an event if we were slow; the first delivery is already being handled.
+    if (headers['x-slack-retry-num']) return ok();
+    if (body.type !== 'event_callback') return ok();
+    const config = getConfig();
+    const reason = skipReason(body.event, config);
+    if (reason) return ok();
+    return {
+      ...ok(),
+      background: async () => {
+        try {
+          await handleReaction({
+            event: body.event,
+            botUserId: body.authorizations?.[0]?.user_id,
+            config,
+            buffer: getBuffer(),
+            slack,
+            botToken: env.SLACK_BOT_TOKEN,
+            fetchImpl,
+            lookupNames: (text) => namesFor(slack, text),
+          });
+        } catch (e) {
+          log.error(e);
+        }
+      },
+    };
+  }
 
   const params = new URLSearchParams(rawBody);
   if (params.get('ssl_check')) return ok();

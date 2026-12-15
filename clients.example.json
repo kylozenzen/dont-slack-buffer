@@ -1,16 +1,25 @@
 {
   "timezone": "America/Chicago",
+  "reaction": "pushpin",
+  "defaultClient": "me",
+  "reactionUsers": [],
   "clients": {
     "acme": {
       "name": "Acme Coffee",
-      "slackChannels": ["C0123ABCDEF"],
+      "slackChannels": [
+        "C0123ABCDEF"
+      ],
       "bufferTag": "Acme",
       "postsPerMonth": 12
     },
     "riverside": {
       "name": "Riverside Dental",
-      "slackChannels": ["C0456GHIJKL"],
-      "bufferChannelIds": ["000000000000000000000000"],
+      "slackChannels": [
+        "C0456GHIJKL"
+      ],
+      "bufferChannelIds": [
+        "000000000000000000000000"
+      ],
       "postsPerMonth": 8
     },
     "me": {

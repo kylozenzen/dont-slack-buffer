@@ -7,6 +7,9 @@ The form that opens has the client pre-picked from the channel and the title and
 When you save, the files upload to Buffer and a Buffer **Idea** is created, tagged for that client, with a link back to the Slack message.
 You get a private receipt in the channel.
 
+**📌 React to save** (fastest). React to any message with 📌 and it goes straight to Buffer Ideas with its photos/files, no form.
+The bot adds ✅ when it's saved (or ❌ if it couldn't) and sends you a private note. Reacting 📌 again on a ✅ message does nothing, so you can't double-save.
+
 **/retainer** (slash command). Shows posts delivered vs. promised this month.
 
 ```
@@ -73,6 +76,14 @@ Edit `clients.json` right on GitHub: open the file, click the pencil, change it,
 | `bufferChannelIds` | Use these instead of a tag (or with one) when the client has their own Buffer channels. |
 | `postsPerMonth` | The retainer target. Leave it out to just see counts. |
 
+Top-level settings (next to `timezone`):
+
+| Field | What it's for |
+|---|---|
+| `reaction` | Which emoji saves to Buffer. Default `pushpin` (📌). Use a custom emoji's name, like `buffer`, if you add one. |
+| `defaultClient` | Client used when you 📌 in a channel that isn't listed under any client. With only one client, it's used automatically. |
+| `reactionUsers` | Optional list of Slack user IDs allowed to trigger saves by reacting. Set this before using 📌 in shared client channels, so a client's 📌 doesn't save to your Buffer. |
+
 See `clients.example.json` for more examples.
 
 ### 6. Check it
@@ -80,7 +91,8 @@ Open `https://YOUR-SITE.netlify.app/check?key=YOUR_CHECK_KEY`. The page lists an
 
 ### 7. Use it
 - In Slack, run `/invite @Solo Kit` in each client channel. The bot can't download files from channels it isn't in.
-- On any message, open **⋯ → Send to Buffer**. If it isn't listed, look under "More message shortcuts".
+- React to any message with 📌 to save it straight to Buffer.
+- Or, to edit the title, date or platforms first: open **⋯ → Send to Buffer**. If it isn't listed, look under "More message shortcuts".
 - Type `/retainer`.
 
 ---

@@ -1,5 +1,7 @@
 {
   "timezone": "America/Chicago",
+  "reaction": "pushpin",
+  "defaultClient": "me",
   "clients": {
     "me": {
       "name": "My own brand",

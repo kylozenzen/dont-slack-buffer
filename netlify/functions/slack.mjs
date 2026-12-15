@@ -11,6 +11,7 @@ export default async (req, context) => {
     headers: {
       'x-slack-request-timestamp': req.headers.get('x-slack-request-timestamp'),
       'x-slack-signature': req.headers.get('x-slack-signature'),
+      'x-slack-retry-num': req.headers.get('x-slack-retry-num'),
     },
     env: process.env,
     getConfig,

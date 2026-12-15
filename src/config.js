@@ -37,7 +37,16 @@ export function validateClients(parsed) {
       throw new Error(`Client "${key}": postsPerMonth should be a whole number above 0, or left out.`);
     }
   }
-  return { timezone, clients };
+  // Emoji that sends a message to Buffer, e.g. "pushpin" (📌) or a custom ":buffer:".
+  const reaction = String(parsed.reaction || 'pushpin').replace(/^:|:$/g, '').trim();
+  // Client used when a channel isn't listed under any client (falls back to the only client).
+  const defaultClient = parsed.defaultClient || (keys.length === 1 ? keys[0] : null);
+  if (defaultClient && !clients[defaultClient]) {
+    throw new Error(`defaultClient "${defaultClient}" isn't one of your clients.`);
+  }
+  // Optional: only these Slack user IDs can trigger Buffer saves by reacting.
+  const reactionUsers = Array.isArray(parsed.reactionUsers) ? parsed.reactionUsers : [];
+  return { timezone, clients, reaction, defaultClient, reactionUsers };
 }
 
 export function requireEnv(names) {
