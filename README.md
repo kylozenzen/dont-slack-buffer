@@ -26,7 +26,7 @@ You get a private receipt in the channel.
 3. Note your site address, like `something-random.netlify.app`. You can rename it under **Site configuration → Change site name**.
 
 ### 2. Create the Slack app
-1. Copy `manifest.json` and replace **both** `YOUR-SITE` with your Netlify site name.
+1. Copy `manifest.json`. It already points at https://dontslackbuffer.netlify.app/slack (if you ever rename the site, change both URLs in it).
 2. Go to api.slack.com/apps → **Create New App** → **From an app manifest**. Pick your workspace and paste the edited manifest.
    - Already made the app earlier? Open it → **App Manifest**, paste the new one over the old, and save.
 3. **Install App → Install to Workspace → Allow.** Copy the **Bot User OAuth Token** (`xoxb-…`).

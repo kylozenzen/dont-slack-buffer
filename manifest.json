@@ -25,7 +25,7 @@
     "slash_commands": [
       {
         "command": "/retainer",
-        "url": "https://YOUR-SITE.netlify.app/slack",
+        "url": "https://dontslackbuffer.netlify.app/slack",
         "description": "Posts delivered vs. promised this month",
         "usage_hint": "[client] [recap] [last]",
         "should_escape": false
@@ -45,7 +45,7 @@
   "settings": {
     "interactivity": {
       "is_enabled": true,
-      "request_url": "https://YOUR-SITE.netlify.app/slack"
+      "request_url": "https://dontslackbuffer.netlify.app/slack"
     },
     "org_deploy_enabled": false,
     "socket_mode_enabled": false,
