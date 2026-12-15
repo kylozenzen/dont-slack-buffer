@@ -1,7 +1,7 @@
 {
   "display_information": {
-    "name": "Solo Kit (dev)",
-    "description": "Send client messages and files to Buffer Ideas, and track monthly retainers.",
+    "name": "Solo Kit",
+    "description": "Send Slack messages and files to Buffer Ideas, and track monthly retainers.",
     "background_color": "#231f20"
   },
   "features": {
@@ -24,8 +24,15 @@
     ],
     "slash_commands": [
       {
+        "command": "/buffer",
+        "url": "https://YOUR-SITE.netlify.app/slack",
+        "description": "Save an idea or upload files to Buffer",
+        "usage_hint": "[your idea] | last | help",
+        "should_escape": false
+      },
+      {
         "command": "/retainer",
-        "url": "https://dontslackbuffer.netlify.app/slack",
+        "url": "https://YOUR-SITE.netlify.app/slack",
         "description": "Posts delivered vs. promised this month",
         "usage_hint": "[client] [recap] [last]",
         "should_escape": false
@@ -48,14 +55,14 @@
   },
   "settings": {
     "event_subscriptions": {
-      "request_url": "https://dontslackbuffer.netlify.app/slack",
+      "request_url": "https://YOUR-SITE.netlify.app/slack",
       "bot_events": [
         "reaction_added"
       ]
     },
     "interactivity": {
       "is_enabled": true,
-      "request_url": "https://dontslackbuffer.netlify.app/slack"
+      "request_url": "https://YOUR-SITE.netlify.app/slack"
     },
     "org_deploy_enabled": false,
     "socket_mode_enabled": false,

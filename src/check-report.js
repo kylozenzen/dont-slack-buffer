@@ -2,7 +2,7 @@
 import { monthRange } from './dates.js';
 import { fetchMonth, summarize, statusLine } from './retainer.js';
 
-const NEEDED = ['SLACK_BOT_TOKEN', 'SLACK_SIGNING_SECRET', 'BUFFER_API_KEY', 'BUFFER_ORG_ID'];
+const NEEDED = ['SLACK_BOT_TOKEN', 'SLACK_SIGNING_SECRET', 'BUFFER_API_KEY'];
 
 export async function checkReport({ env, getConfig, getBuffer, now = new Date() }) {
   const lines = [];
@@ -14,14 +14,14 @@ export async function checkReport({ env, getConfig, getBuffer, now = new Date() 
     lines.push(`${set ? '✓' : '✗'} ${name}${set ? '' : ' is missing'}`);
   }
   if (problems) {
-    lines.push('', 'Add the missing settings in Netlify (Site configuration → Environment variables), then redeploy.');
+    lines.push('', 'Add the missing settings in Netlify (Site configuration → Environment variables), then trigger a deploy.');
     return { ok: false, text: lines.join('\n') };
   }
 
   let config;
   try {
     config = getConfig();
-    lines.push(`✓ ${Object.keys(config.clients).length} client(s) loaded · time zone ${config.timezone}`);
+    lines.push(`✓ ${Object.keys(config.clients).length} client(s) loaded · time zone ${config.timezone} · react :${config.reaction}: to save`);
   } catch (e) {
     lines.push(`✗ Clients: ${e.message}`);
     return { ok: false, text: lines.join('\n') };
@@ -29,6 +29,10 @@ export async function checkReport({ env, getConfig, getBuffer, now = new Date() 
 
   const buffer = getBuffer();
   try {
+    const orgId = await buffer.org();
+    const orgs = await buffer.listOrganizations().catch(() => []);
+    const name = orgs.find((o) => o.id === orgId)?.name;
+    lines.push(`✓ Buffer organization: ${name ? `${name} (${orgId})` : orgId}${env.BUFFER_ORG_ID ? '' : ' · found automatically'}`);
     const tags = await buffer.listTags();
     lines.push(`✓ Buffer key works · tags: ${tags.map((t) => t.name).join(', ') || 'none yet'}`);
   } catch (e) {

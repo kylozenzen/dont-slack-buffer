@@ -24,7 +24,7 @@
     },
     "me": {
       "name": "My own brand",
-      "bufferTag": "Personal"
+      "bufferChannelIds": "all"
     }
   }
 }

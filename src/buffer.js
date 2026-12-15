@@ -14,7 +14,6 @@ export function createBufferClient({
   sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
 }) {
   if (!apiKey) throw new BufferError('Missing Buffer API key.');
-  if (!organizationId) throw new BufferError('Missing Buffer organization ID.');
 
   async function gql(query, variables = {}) {
     const res = await fetchImpl(GQL_ENDPOINT, {
@@ -38,6 +37,29 @@ export function createBufferClient({
     return body.data;
   }
 
+  // ---- Organization -----------------------------------------------------
+  // BUFFER_ORG_ID is optional: with one organization on the account, it's found automatically.
+  let orgId = organizationId || null;
+
+  async function listOrganizations() {
+    const data = await gql('query Orgs { account { organizations { id name } } }');
+    return data.account?.organizations || [];
+  }
+
+  async function org() {
+    if (orgId) return orgId;
+    const orgs = await listOrganizations();
+    if (orgs.length === 1) {
+      orgId = orgs[0].id;
+      return orgId;
+    }
+    if (!orgs.length) throw new BufferError('This Buffer key has no organization.');
+    throw new BufferError(
+      `This Buffer login has ${orgs.length} organizations. Add BUFFER_ORG_ID in Netlify to pick one: `
+      + orgs.map((o) => `${o.name} = ${o.id}`).join(', '),
+    );
+  }
+
   // ---- Tags -------------------------------------------------------------
   let tagCache = null;
 
@@ -52,7 +74,7 @@ export function createBufferClient({
             pageInfo { hasNextPage endCursor }
           }
         }`,
-        { input: { organizationId }, first: 100, after },
+        { input: { organizationId: await org() }, first: 100, after },
       );
       const conn = data.tagsV2;
       tags.push(...conn.edges.map((e) => e.node));
@@ -86,7 +108,7 @@ export function createBufferClient({
           ... on MutationError { message }
         }
       }`,
-      { input: { organizationId, content } },
+      { input: { organizationId: await org(), content } },
     );
     const r = data.createIdea;
     if (r.__typename === 'Idea') return { id: r.id };
@@ -104,7 +126,7 @@ export function createBufferClient({
         'Tus-Resumable': '1.0.0',
         'Content-Type': 'application/offset+octet-stream',
         'Upload-Length': String(bytes.byteLength),
-        'Upload-Metadata': `filename ${b64(filename)},organizationId ${b64(organizationId)}`,
+        'Upload-Metadata': `filename ${b64(filename)},organizationId ${b64(await org())}`,
       },
       body: bytes,
     });
@@ -126,7 +148,7 @@ export function createBufferClient({
         `query Assets($input: AssetsInput!) {
           assets(input: $input) { edges { node { id status type } } }
         }`,
-        { input: { organizationId, ids: [id] } },
+        { input: { organizationId: await org(), ids: [id] } },
       );
       const node = data.assets.edges[0]?.node;
       if (node?.status === 'ready') return node;
@@ -151,7 +173,7 @@ export function createBufferClient({
           }
         }`,
         {
-          input: { organizationId, filter, sort: [{ field: 'dueAt', direction: 'asc' }] },
+          input: { organizationId: await org(), filter, sort: [{ field: 'dueAt', direction: 'asc' }] },
           first: 100,
           after,
         },
@@ -164,5 +186,5 @@ export function createBufferClient({
     return posts;
   }
 
-  return { gql, listTags, findTag, createIdea, uploadFile, listPosts, organizationId };
+  return { gql, org, listOrganizations, listTags, findTag, createIdea, uploadFile, listPosts };
 }

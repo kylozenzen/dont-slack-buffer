@@ -4,3 +4,9 @@
 
 [functions]
   node_bundler = "esbuild"
+
+# Asked for when someone uses the "Deploy to Netlify" button.
+# The Slack values come later: the site's setup page walks through them.
+[template.environment]
+  BUFFER_API_KEY = "Your Buffer API key (create one at publish.buffer.com/settings/api)"
+  CHECK_KEY = "Make up a password for your setup check page (letters and numbers only)"

@@ -34,13 +34,14 @@ export function matchClient(config, typed) {
 
 // Resolves a client's Buffer filter. Returns { tagIds, channelIds, warning }.
 export async function clientFilter(client, buffer) {
-  const out = { tagIds: [], channelIds: client.bufferChannelIds || [], warning: null };
+  const all = client.bufferChannelIds === 'all';
+  const out = { tagIds: [], channelIds: all ? [] : client.bufferChannelIds || [], all, warning: null };
   if (client.bufferTag) {
     const tag = await buffer.findTag(client.bufferTag);
     if (tag) out.tagIds = [tag.id];
     else out.warning = `No Buffer tag named "${client.bufferTag}".`;
   }
-  if (!out.tagIds.length && !out.channelIds.length) {
+  if (!out.all && !out.tagIds.length && !out.channelIds.length) {
     out.warning = out.warning || 'No bufferTag or bufferChannelIds set for this client.';
   }
   return out;
@@ -48,7 +49,7 @@ export async function clientFilter(client, buffer) {
 
 export async function fetchMonth({ client, buffer, range }) {
   const filter = await clientFilter(client, buffer);
-  if (!filter.tagIds.length && !filter.channelIds.length) return { posts: [], warning: filter.warning };
+  if (!filter.all && !filter.tagIds.length && !filter.channelIds.length) return { posts: [], warning: filter.warning };
   const posts = await buffer.listPosts({
     tagIds: filter.tagIds,
     channelIds: filter.channelIds,

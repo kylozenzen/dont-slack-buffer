@@ -179,7 +179,10 @@ export function parseSubmission(view) {
     clientKey: v.client?.client?.selected_option?.value || null,
     title: (v.title?.title?.value || '').trim(),
     text: (v.text?.text?.value || '').trim(),
-    fileIds: (v.files?.files?.selected_options || []).map((o) => o.value),
+    fileIds: [
+      ...(v.files?.files?.selected_options || []).map((o) => o.value), // picked from a message
+      ...(v.upload?.upload?.files || []).map((f) => f.id), // uploaded in the /buffer form
+    ],
     date: v.date?.date?.selected_date || null,
     services: (v.services?.services?.selected_options || []).map((o) => o.value),
     metadata: JSON.parse(view.private_metadata || '{}'),

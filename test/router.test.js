@@ -155,6 +155,8 @@ test('check report flags missing settings without calling Buffer', async () => {
 test('check report runs through clients', async () => {
   const h = harness();
   h.deps.getBuffer().listTags = async () => [{ name: 'Acme' }];
+  h.deps.getBuffer().org = async () => 'a'.repeat(24);
+  h.deps.getBuffer().listOrganizations = async () => [{ id: 'a'.repeat(24), name: 'Ben' }];
   const r = await checkReport({ env, getConfig: () => config, getBuffer: h.deps.getBuffer, now: new Date(NOW) });
   assert.ok(r.ok, r.text);
   assert.match(r.text, /\[acme\] Acme Coffee/);

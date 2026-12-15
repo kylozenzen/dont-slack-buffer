@@ -19,7 +19,7 @@ export function getBuffer() {
   if (!buffer) {
     buffer = createBufferClient({
       apiKey: process.env.BUFFER_API_KEY,
-      organizationId: process.env.BUFFER_ORG_ID,
+      organizationId: process.env.BUFFER_ORG_ID || null, // optional: found automatically if blank
     });
   }
   return buffer;

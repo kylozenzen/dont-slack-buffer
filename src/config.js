@@ -30,7 +30,9 @@ export function validateClients(parsed) {
     const c = clients[key];
     if (!c.name) throw new Error(`Client "${key}" needs a "name".`);
     c.slackChannels = c.slackChannels || [];
-    c.bufferChannelIds = c.bufferChannelIds || [];
+    // "all" = every channel in the Buffer organization (handy for your own brand).
+    if (c.bufferChannelIds == null) c.bufferChannelIds = [];
+    else if (c.bufferChannelIds !== 'all' && !Array.isArray(c.bufferChannelIds)) throw new Error(`Client "${key}": bufferChannelIds should be a list of channel IDs or "all".`);
     c.bufferTag = c.bufferTag || null;
     c.postsPerMonth = c.postsPerMonth ?? null;
     if (c.postsPerMonth !== null && !(Number.isInteger(c.postsPerMonth) && c.postsPerMonth > 0)) {

@@ -6,6 +6,9 @@ import {
 } from './catcher.js';
 import { handleRetainer } from './retainer.js';
 import { skipReason, handleReaction } from './reactions.js';
+import {
+  BUFFER_HELP, parseBufferCommand, clientFor, buildUploadModal, saveTextIdea, findLastUpload,
+} from './commands.js';
 
 const ok = (body = '', contentType = 'text/plain') => ({ status: 200, body, contentType });
 const json = (obj) => ok(JSON.stringify(obj), 'application/json');
@@ -28,6 +31,14 @@ async function namesFor(slack, text) {
   return names;
 }
 
+let cachedBotUserId = null;
+async function botUserId(slack) {
+  if (!cachedBotUserId) {
+    try { cachedBotUserId = (await slack.auth.test()).user_id; } catch { /* dedupe just won't apply */ }
+  }
+  return cachedBotUserId;
+}
+
 // Ephemeral note back where the person was, or a DM if that doesn't work.
 export async function reply({ slack, fetchImpl, responseUrl, userId, text, blocks }) {
   if (responseUrl) {
@@ -46,6 +57,15 @@ export async function reply({ slack, fetchImpl, responseUrl, userId, text, block
 export async function handleSlack({
   rawBody, headers, env, getConfig, getBuffer, slack, fetchImpl = globalThis.fetch, now = Date.now(), log = console,
 }) {
+  if (rawBody.includes('"url_verification"')) {
+    try {
+      const body = JSON.parse(rawBody);
+      if (body.type === 'url_verification' && typeof body.challenge === 'string') {
+        return json({ challenge: body.challenge });
+      }
+    } catch { /* not JSON; carry on */ }
+  }
+
   const verified = verifySlackRequest({
     signingSecret: env.SLACK_SIGNING_SECRET,
     rawBody,
@@ -93,6 +113,89 @@ export async function handleSlack({
 
   const params = new URLSearchParams(rawBody);
   if (params.get('ssl_check')) return ok();
+
+  // ---- /buffer ----------------------------------------------------------
+  if (params.get('command') === '/buffer') {
+    const responseUrl = params.get('response_url');
+    const userId = params.get('user_id');
+    const channelId = params.get('channel_id');
+    const say = (text) => reply({ slack, fetchImpl, responseUrl, userId, text });
+    let config;
+    try {
+      config = getConfig();
+    } catch (e) {
+      return json({ response_type: 'ephemeral', text: `:x: ${e.message}` });
+    }
+    const cmd = parseBufferCommand(params.get('text'), config);
+
+    if (cmd.mode === 'help') return json({ response_type: 'ephemeral', text: BUFFER_HELP });
+
+    if (cmd.mode === 'form') {
+      try {
+        const view = buildUploadModal({ config, channelId, metadata: { channelId, responseUrl, userId } });
+        await slack.views.open({ trigger_id: params.get('trigger_id'), view });
+        return ok();
+      } catch (e) {
+        log.error(e);
+        return json({ response_type: 'ephemeral', text: `:x: Couldn't open the form. ${e.data?.error || e.message}` });
+      }
+    }
+
+    if (cmd.mode === 'text') {
+      const clientKey = clientFor(config, channelId, cmd.clientKey);
+      if (!clientKey) {
+        return json({
+          response_type: 'ephemeral',
+          text: "This channel isn't linked to a client. Start with the client's name (`/buffer acme your idea`), or run `/buffer` to pick one.",
+        });
+      }
+      return {
+        ...ok(),
+        background: async () => {
+          try {
+            await say(await saveTextIdea({ config, buffer: getBuffer(), clientKey, text: cmd.text }));
+          } catch (e) {
+            log.error(e);
+            await say(`:x: Couldn't save that to Buffer. ${e.message}`);
+          }
+        },
+      };
+    }
+
+    // last
+    return {
+      ...ok(),
+      background: async () => {
+        try {
+          let message;
+          try {
+            message = await findLastUpload(slack, channelId, userId);
+          } catch (e) {
+            await say(`:x: I can't read this channel yet. Run \`/invite @Solo Kit\` here first. (${e.data?.error || e.message})`);
+            return;
+          }
+          if (!message) {
+            await say("I couldn't find a recent file from you in this channel. Post one, then run `/buffer last` again — or just react :pushpin: to it.");
+            return;
+          }
+          const r = await handleReaction({
+            event: { type: 'reaction_added', user: userId, item: { type: 'message', channel: channelId, ts: message.ts } },
+            botUserId: await botUserId(slack),
+            config,
+            buffer: getBuffer(),
+            slack,
+            botToken: env.SLACK_BOT_TOKEN,
+            fetchImpl,
+            lookupNames: (text) => namesFor(slack, text),
+          });
+          if (r.status === 'duplicate') await say(':white_check_mark: Your latest file here is already saved to Buffer.');
+        } catch (e) {
+          log.error(e);
+          await say(`:x: Couldn't save that to Buffer. ${e.message}`);
+        }
+      },
+    };
+  }
 
   // ---- /retainer --------------------------------------------------------
   if (params.get('command') === '/retainer') {
