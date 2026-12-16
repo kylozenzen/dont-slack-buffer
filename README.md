@@ -60,7 +60,8 @@ Out of the box there's one client, "My own brand", which covers every channel in
 | `timezone` | Your time zone, used for month boundaries in `/retainer` and planned dates. Use an IANA name like `America/New_York` or `Europe/London`. |
 | `reaction` | Which emoji saves to Buffer. Default `pushpin` (📌), or a custom emoji's name. |
 | `defaultClient` | Used when you save from a channel that isn't linked to any client. |
-| `reactionUsers` | Optional list of Slack user IDs who are allowed to save with 📌. **Set this before using 📌 in channels shared with clients**, so a client's 📌 doesn't land in your Buffer. |
+| `allowedUsers` | Optional list of Slack user IDs who can use the bot. Leave it out and **every full member of your workspace** can. People from other companies in shared channels, guests and bots never can. |
+| `allowGuests` | `true` lets guest accounts use the bot too. Off by default. |
 | client key (`"acme"`) | What you type in `/retainer acme` or `/buffer acme …`. Lowercase letters, numbers and dashes. |
 | `slackChannels` | Slack channel IDs for this client. In Slack, click the channel name; the ID is at the bottom of the About tab. |
 | `bufferTag` | The Buffer tag for this client's posts and ideas. |
@@ -82,13 +83,28 @@ More examples are in `clients.example.json`.
 
 After changing a setting, go to **Deploys → Trigger deploy**. Settings only apply after a deploy.
 
+## Something not working?
+
+| What you see | Fix |
+|---|---|
+| "I can't read that channel yet" | Run `/invite @Solo Kit` in that channel. |
+| "Buffer rejected the API key" | Make a new key at publish.buffer.com/settings/api, update `BUFFER_API_KEY` in Netlify, trigger a deploy. |
+| "This Buffer key isn't allowed to upload files" | Your key is missing file (asset) access. Make a new key that includes it. |
+| "This channel isn't linked to a client" | Add the channel ID to a client in `clients.json`, set `defaultClient`, or use `/buffer client-name …`. |
+| `/buffer` or 📌 does nothing at all | In your Slack app, open **App Manifest**, paste the manifest from your setup page, save, and reinstall if asked. |
+| "only works for members" | That person is a guest or from another company. See `allowGuests` / `allowedUsers`. |
+| Anything else | Check Netlify → Logs → Functions → slack, and run `/check?key=…`. |
+
+To test every feature once, follow `TESTING.md`.
+
 ## Good to know
 
 - **Bot access.** It can only read channels it's been invited to (`/invite @Solo Kit`).
 - **Timing.** Slack needs an answer within 3 seconds. The bot answers right away, then finishes uploads in the background, and Netlify allows up to 30 seconds for that. Photos, PDFs and short clips are fine. Files you upload in the `/buffer` form are capped at 10 MB each by Slack, so for a bigger video, post it in a channel and react 📌.
 - **What counts as a post.** `/retainer` counts Buffer posts, so one update sent to three networks counts as three. Failed posts are flagged and not counted.
 - **Updating your copy.** Your GitHub copy doesn't update itself. To get new features, use GitHub's "Sync fork" if you forked it, or redeploy from this repo.
-- **Testing.** It's tested with mocked Slack and Buffer, and the 61 tests run on every deploy, so a broken edit to `clients.json` won't go live.
+- **Testing.** It's tested with mocked Slack and Buffer, and the 71 tests run on every deploy, so a broken edit to `clients.json` won't go live. See `TESTING.md` for the live checklist.
+- **Reliability.** If Slack resends an event, the bot uses Netlify's built-in storage to make sure a save is never lost or doubled.
 - **Logs.** If something fails, look in Netlify → **Logs → Functions → slack**.
 
 ## Files

@@ -11,7 +11,7 @@ export function skipReason(event, config) {
   if (event.item?.type !== 'message') return 'not on a message';
   const name = String(event.reaction || '').split('::')[0]; // drop skin tone
   if (name !== config.reaction) return 'different emoji';
-  if (config.reactionUsers.length && !config.reactionUsers.includes(event.user)) return 'user not allowed';
+  if (config.allowedUsers.length && !config.allowedUsers.includes(event.user)) return 'user not allowed';
   return null;
 }
 

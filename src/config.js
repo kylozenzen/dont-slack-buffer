@@ -46,9 +46,13 @@ export function validateClients(parsed) {
   if (defaultClient && !clients[defaultClient]) {
     throw new Error(`defaultClient "${defaultClient}" isn't one of your clients.`);
   }
-  // Optional: only these Slack user IDs can trigger Buffer saves by reacting.
-  const reactionUsers = Array.isArray(parsed.reactionUsers) ? parsed.reactionUsers : [];
-  return { timezone, clients, reaction, defaultClient, reactionUsers };
+  // Optional: only these Slack user IDs can use the bot at all (📌, /buffer, /retainer).
+  // "reactionUsers" is the older name and still works.
+  const list = parsed.allowedUsers ?? parsed.reactionUsers;
+  const allowedUsers = Array.isArray(list) ? list : [];
+  // Guests (single- or multi-channel) are kept out unless this is true.
+  const allowGuests = parsed.allowGuests === true;
+  return { timezone, clients, reaction, defaultClient, allowedUsers, reactionUsers: allowedUsers, allowGuests };
 }
 
 export function requireEnv(names) {

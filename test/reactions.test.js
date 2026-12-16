@@ -147,7 +147,7 @@ const signed = (obj, extra = {}) => {
   return { rawBody, headers: { 'x-slack-request-timestamp': TS, 'x-slack-signature': signForTest(SECRET, rawBody, TS), ...extra } };
 };
 
-test('router: URL verification, retries ignored, 📌 queued, other emoji ignored', async () => {
+test('router: URL verification, 📌 queued, other emoji ignored', async () => {
   const { slack } = fakeSlack(photoMsg);
   const buffer = fakeBuffer();
   const deps = { env: { SLACK_SIGNING_SECRET: SECRET, SLACK_BOT_TOKEN: 'x' }, getConfig: () => one, getBuffer: () => buffer, slack, fetchImpl: okFetch, now: NOW, log: { error() {} } };
@@ -156,9 +156,6 @@ test('router: URL verification, retries ignored, 📌 queued, other emoji ignore
   assert.deepEqual(JSON.parse(v.body), { challenge: 'abc' });
 
   const cb = { type: 'event_callback', authorizations: [{ user_id: BOT }], event: ev() };
-  const retry = await handleSlack({ ...deps, ...signed(cb, { 'x-slack-retry-num': '1' }) });
-  assert.equal(retry.background, undefined);
-
   const tada = await handleSlack({ ...deps, ...signed({ ...cb, event: ev({ reaction: 'tada' }) }) });
   assert.equal(tada.background, undefined);
 

@@ -4,8 +4,8 @@ import { fetchMonth, summarize, statusLine } from './retainer.js';
 
 const NEEDED = ['SLACK_BOT_TOKEN', 'SLACK_SIGNING_SECRET', 'BUFFER_API_KEY'];
 
-export async function checkReport({ env, getConfig, getBuffer, now = new Date() }) {
-  const lines = [];
+export async function checkReport({ env, getConfig, getBuffer, now = new Date(), version = '' }) {
+  const lines = version ? [`Version ${version}`, ''] : [];
   let problems = 0;
 
   for (const name of NEEDED) {
@@ -22,6 +22,9 @@ export async function checkReport({ env, getConfig, getBuffer, now = new Date() 
   try {
     config = getConfig();
     lines.push(`✓ ${Object.keys(config.clients).length} client(s) loaded · time zone ${config.timezone} · react :${config.reaction}: to save`);
+    lines.push(config.allowedUsers.length
+      ? `✓ Only ${config.allowedUsers.length} listed user(s) can use the bot`
+      : `✓ Workspace members can use the bot${config.allowGuests ? ' (guests too)' : ' (not guests or people from other companies)'}`);
   } catch (e) {
     lines.push(`✗ Clients: ${e.message}`);
     return { ok: false, text: lines.join('\n') };

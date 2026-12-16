@@ -7,6 +7,31 @@ const UPLOAD_ENDPOINT = 'https://uploads.buffer.com/uploads';
 
 const b64 = (s) => Buffer.from(String(s), 'utf8').toString('base64');
 
+// No deadline = plenty of time.
+const timeLeft = (deadline) => (deadline ? deadline - Date.now() : Infinity);
+
+function retryAfterMs(res) {
+  const v = res.headers?.get?.('retry-after');
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? n * 1000 : null;
+}
+
+// Plain-English fixes for the errors people will actually hit.
+export function friendlyStatus(status, what = 'request') {
+  if (status === 401) {
+    return 'Buffer rejected the API key. Create a new one at publish.buffer.com/settings/api, '
+      + 'paste it into BUFFER_API_KEY in Netlify, then trigger a deploy.';
+  }
+  if (status === 403) {
+    return what === 'upload'
+      ? "This Buffer key isn't allowed to upload files. Make a new key that includes asset (file) access."
+      : "This Buffer key doesn't have permission for that. Make a new key with access to posts, ideas and tags.";
+  }
+  if (status === 429) return 'Buffer is rate-limiting requests right now. Wait a minute and try again.';
+  if (status >= 500) return 'Buffer is having trouble right now. Try again in a few minutes.';
+  return null;
+}
+
 export function createBufferClient({
   apiKey,
   organizationId,
@@ -15,25 +40,48 @@ export function createBufferClient({
 }) {
   if (!apiKey) throw new BufferError('Missing Buffer API key.');
 
-  async function gql(query, variables = {}) {
-    const res = await fetchImpl(GQL_ENDPOINT, {
+  // Retries Buffer being busy (429) or briefly down (5xx), at most twice, without blowing
+  // the function's time limit. Anything else comes back as a plain-English error.
+  async function send(url, init, { deadline } = {}) {
+    for (let attempt = 0; ; attempt++) {
+      let res;
+      try {
+        res = await fetchImpl(url, init);
+      } catch (e) {
+        if (attempt < 2 && timeLeft(deadline) > 4000) { await sleep(800 * (attempt + 1)); continue; }
+        throw new BufferError(`Couldn't reach Buffer (${e.message}). Try again in a minute.`);
+      }
+      const retryable = res.status === 429 || res.status >= 500;
+      if (retryable && attempt < 2) {
+        const wait = Math.min(3000, retryAfterMs(res) ?? 800 * (attempt + 1));
+        if (timeLeft(deadline) > wait + 4000) { await sleep(wait); continue; }
+      }
+      return res;
+    }
+  }
+
+  async function gql(query, variables = {}, opts = {}) {
+    const res = await send(GQL_ENDPOINT, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({ query, variables }),
-    });
+    }, opts);
     let body;
     try {
       body = await res.json();
     } catch {
-      throw new BufferError(`Buffer API returned ${res.status} with no JSON.`);
+      throw new BufferError(friendlyStatus(res.status) || `Buffer returned ${res.status} with no data.`);
     }
     if (body.errors?.length) {
+      const codes = body.errors.map((e) => e.extensions?.code).filter(Boolean);
+      if (codes.includes('UNAUTHENTICATED')) throw new BufferError(friendlyStatus(401));
+      if (codes.includes('FORBIDDEN')) throw new BufferError(friendlyStatus(403));
       throw new BufferError(`Buffer API: ${body.errors.map((e) => e.message).join('; ')}`);
     }
-    if (!res.ok) throw new BufferError(`Buffer API returned ${res.status}.`);
+    if (!res.ok) throw new BufferError(friendlyStatus(res.status) || `Buffer API returned ${res.status}.`);
     return body.data;
   }
 
@@ -118,8 +166,8 @@ export function createBufferClient({
 
   // ---- Uploads ----------------------------------------------------------
   // One-request tus upload (files up to 100 MB). Returns { id, type, status }.
-  async function uploadFile({ bytes, filename }) {
-    const res = await fetchImpl(UPLOAD_ENDPOINT, {
+  async function uploadFile({ bytes, filename, deadline }) {
+    const res = await send(UPLOAD_ENDPOINT, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${apiKey}`,
@@ -129,32 +177,37 @@ export function createBufferClient({
         'Upload-Metadata': `filename ${b64(filename)},organizationId ${b64(await org())}`,
       },
       body: bytes,
-    });
+    }, { deadline });
     let body = null;
     try { body = await res.json(); } catch { /* not JSON */ }
     if (res.status !== 201 && res.status !== 200) {
-      const why = body?.message || body?.error || `status ${res.status}`;
+      if (res.status === 401 || res.status === 403) throw new BufferError(friendlyStatus(res.status, 'upload'));
+      if (res.status === 413) throw new BufferError(`${filename} is too large for Buffer.`);
+      const why = body?.message || body?.error || friendlyStatus(res.status) || `status ${res.status}`;
       throw new BufferError(`Buffer refused ${filename}: ${why}`);
     }
     if (!body?.id) throw new BufferError(`Buffer didn't return an asset id for ${filename}.`);
     if (body.status === 'ready') return body;
-    return waitForAsset(body.id, filename);
+    return waitForAsset(body.id, filename, deadline);
   }
 
-  async function waitForAsset(id, filename, tries = 12) {
-    for (let i = 0; i < tries; i++) {
+  // Videos can take a while to process. Stops polling before the function runs out of time.
+  async function waitForAsset(id, filename, deadline) {
+    for (let i = 0; i < 20; i++) {
+      if (timeLeft(deadline) < 4000) break;
       await sleep(1500);
       const data = await gql(
         `query Assets($input: AssetsInput!) {
           assets(input: $input) { edges { node { id status type } } }
         }`,
         { input: { organizationId: await org(), ids: [id] } },
+        { deadline },
       );
       const node = data.assets.edges[0]?.node;
       if (node?.status === 'ready') return node;
       if (node?.status === 'failed') throw new BufferError(`Buffer couldn't process ${filename}.`);
     }
-    throw new BufferError(`${filename} is still processing in Buffer. Try again in a minute.`);
+    throw new BufferError(`${filename} was still processing in Buffer, so it isn't attached. Upload it to the idea in Buffer instead.`);
   }
 
   // ---- Posts ------------------------------------------------------------

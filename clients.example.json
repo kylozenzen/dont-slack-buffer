@@ -2,7 +2,8 @@
   "timezone": "America/Chicago",
   "reaction": "pushpin",
   "defaultClient": "me",
-  "reactionUsers": [],
+  "allowedUsers": [],
+  "allowGuests": false,
   "clients": {
     "acme": {
       "name": "Acme Coffee",

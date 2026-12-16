@@ -3,7 +3,7 @@ import { buildManifest, createAppLink } from './manifest.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-export function setupPage({ origin, env }) {
+export function setupPage({ origin, env, version = '' }) {
   const has = {
     buffer: Boolean(env.BUFFER_API_KEY),
     token: Boolean(env.SLACK_BOT_TOKEN),
@@ -55,6 +55,7 @@ export function setupPage({ origin, env }) {
 <body>
 <main>
   <h1>Set up your Slack → Buffer bot</h1>
+  <p class="muted" style="margin:0 0 .25rem">${version ? `v${esc(version)}` : ''}</p>
   <p class="lede">Your copy is deployed at <code>${esc(origin)}</code>. Four steps and you're done. This page updates as you go.</p>
   <div class="pills">
     ${pill(has.buffer, 'Buffer key')}

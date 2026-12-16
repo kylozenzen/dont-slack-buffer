@@ -1,0 +1,46 @@
+# Live test checklist
+
+Run this once after setup, and again after any big update. It takes about 10 minutes. Use a test channel you've invited the bot to (`/invite @Solo Kit`) and keep Buffer → Ideas open in another tab.
+
+Tick each box when the result matches.
+
+## 0. Setup
+- [ ] `https://YOUR-SITE.netlify.app` shows ✓ for Buffer key, Slack bot token and Slack signing secret
+- [ ] `/check?key=…` ends with **All set.**
+
+## 1. 📌 reaction
+- [ ] Post a photo with a line of text → react 📌 → ✅ appears within ~5 seconds → the idea is in Buffer with the photo, a title from your text, and a "From Slack" link
+- [ ] React 📌 again on the same message → nothing new in Buffer (no duplicate)
+- [ ] Post **3 photos in one message** → 📌 → one idea with all 3
+- [ ] Post a **PDF** → 📌 → idea with the PDF attached
+- [ ] Post a **short video** (under ~50 MB) → 📌 → idea with the video. Buffer may take a moment to process it.
+- [ ] Reply in a **thread** with a photo → 📌 the reply → saved
+- [ ] Post a **.zip** → 📌 → private note says it was skipped (not an image, video, GIF or PDF)
+- [ ] 📌 in a channel the bot **isn't in** → private note asks you to `/invite @Solo Kit`
+
+## 2. /buffer
+- [ ] `/buffer` → form opens → upload a photo, pick a client → Save → private ✅ note → idea in Buffer
+- [ ] `/buffer New idea from Slack` → private ✅ note → text idea in Buffer
+- [ ] `/buffer me Testing the client prefix` → saved for "My own brand"
+- [ ] Post a photo, then `/buffer last` → saved with ✅ on the photo
+- [ ] `/buffer last` again → says it's already saved
+- [ ] `/buffer help` → shows the help text
+
+## 3. ⋯ → Send to Buffer
+- [ ] On a photo message → form shows the client, title and the file ticked → Save → idea in Buffer
+- [ ] Untick the file → Save → idea saved without it
+
+## 4. /retainer
+- [ ] `/retainer` → this month for every client
+- [ ] `/retainer me recap` → list of what went out this month
+- [ ] `/retainer me recap last` → last month's list
+
+## 5. Who can use it
+- [ ] If you have a guest or a Slack Connect partner in a channel: their 📌 does nothing, and their `/retainer` gets "only works for members"
+
+## If something fails
+1. Copy the bot's message (the private note in Slack).
+2. Open Netlify → **Logs → Functions → slack** and copy any red lines from that time.
+3. Run `/check?key=…` and copy the result.
+
+Those three things are enough to pin down almost any problem.

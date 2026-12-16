@@ -8,6 +8,11 @@ export const MODAL_ID = 'send_to_buffer_modal';
 const MB = 1024 * 1024;
 // Buffer's limits for uploaded files (single-request upload tops out at 100 MB).
 const LIMITS = { image: 10 * MB, gif: 15 * MB, video: 100 * MB, document: 100 * MB };
+// Netlify gives the bot ~30 seconds per request. Moving a file bigger than this from Slack to
+// Buffer (download + upload + Buffer processing) can't reliably finish in that time.
+export const MOVE_LIMIT = 50 * MB;
+// Work budget after Slack has had its reply (leaves a margin under Netlify's 30s).
+export const WORK_BUDGET_MS = 22_000;
 
 export const SERVICES = [
   ['instagram', 'Instagram'], ['facebook', 'Facebook'], ['linkedin', 'LinkedIn'],
@@ -33,6 +38,9 @@ export function fileProblem(file) {
   if (file.mode === 'external' || file.is_external) return 'linked from another service, not uploaded to Slack';
   if (file.size && file.size > LIMITS[type]) {
     return `too big for Buffer (${Math.round(file.size / MB)} MB, limit ${LIMITS[type] / MB} MB)`;
+  }
+  if (file.size && file.size > MOVE_LIMIT) {
+    return `too big for the bot to move in time (${Math.round(file.size / MB)} MB). Upload it to the idea in Buffer directly`;
   }
   return null;
 }
@@ -212,21 +220,28 @@ export async function downloadSlackFile(file, botToken, fetchImpl = globalThis.f
 }
 
 // Does the work after the modal is submitted. `slack` is a Bolt WebClient.
-export async function runCatch({ sub, config, buffer, slack, botToken, fetchImpl = globalThis.fetch }) {
+export async function runCatch({
+  sub, config, buffer, slack, botToken, fetchImpl = globalThis.fetch, deadline = Date.now() + WORK_BUDGET_MS,
+}) {
   const client = config.clients[sub.clientKey];
   const { channelId, messageTs } = sub.metadata;
 
-  // 1. Files -> Buffer assets
+  // 1. Files -> Buffer assets (stop early so the idea itself still gets saved in time)
   const media = [];
   const failures = [];
-  for (const fileId of sub.fileIds) {
+  for (const [i, fileId] of sub.fileIds.entries()) {
+    if (deadline - Date.now() < 6000) {
+      const left = sub.fileIds.length - i;
+      failures.push(`${left} more file${left === 1 ? '' : 's'}: ran out of time. Add ${left === 1 ? 'it' : 'them'} to the idea in Buffer`);
+      break;
+    }
     let file;
     try {
       file = (await slack.files.info({ file: fileId })).file;
       const problem = fileProblem(file);
       if (problem) throw new Error(`${file.name}: ${problem}`);
       const bytes = await downloadSlackFile(file, botToken, fetchImpl);
-      const asset = await buffer.uploadFile({ bytes, filename: file.name || `${fileId}.bin` });
+      const asset = await buffer.uploadFile({ bytes, filename: file.name || `${fileId}.bin`, deadline });
       media.push({ id: asset.id, type: mediaTypeFor(file), alt: file.alt_txt || undefined });
     } catch (e) {
       failures.push(e.message || String(e));

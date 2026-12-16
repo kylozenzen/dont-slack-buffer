@@ -9,6 +9,8 @@ import { skipReason, handleReaction } from './reactions.js';
 import {
   BUFFER_HELP, parseBufferCommand, clientFor, buildUploadModal, saveTextIdea, findLastUpload,
 } from './commands.js';
+import { allowEveryone, NOT_ALLOWED } from './guard.js';
+import { noEventLog } from './event-log.js';
 
 const ok = (body = '', contentType = 'text/plain') => ({ status: 200, body, contentType });
 const json = (obj) => ok(JSON.stringify(obj), 'application/json');
@@ -51,12 +53,20 @@ export async function reply({ slack, fetchImpl, responseUrl, userId, text, block
       if (res.ok) return;
     } catch { /* fall through */ }
   }
-  if (userId) await slack.chat.postMessage({ channel: userId, text, blocks });
+  if (userId) {
+    try {
+      await slack.chat.postMessage({ channel: userId, text, blocks });
+    } catch { /* nowhere left to tell them */ }
+  }
 }
 
 export async function handleSlack({
   rawBody, headers, env, getConfig, getBuffer, slack, fetchImpl = globalThis.fetch, now = Date.now(), log = console,
+  guard = allowEveryone, eventLog = noEventLog,
 }) {
+  // Quick membership check for the 3-second paths; if Slack is slow, let it through.
+  const quickCheck = (userId, config) => withTimeout(guard.check(userId, config), 900, { ok: true, reason: null });
+
   if (rawBody.includes('"url_verification"')) {
     try {
       const body = JSON.parse(rawBody);
@@ -84,8 +94,6 @@ export async function handleSlack({
       return { status: 400, body: 'Bad JSON', contentType: 'text/plain' };
     }
     if (body.type === 'url_verification') return json({ challenge: body.challenge });
-    // Slack resends an event if we were slow; the first delivery is already being handled.
-    if (headers['x-slack-retry-num']) return ok();
     if (body.type !== 'event_callback') return ok();
     const config = getConfig();
     const reason = skipReason(body.event, config);
@@ -93,8 +101,13 @@ export async function handleSlack({
     return {
       ...ok(),
       background: async () => {
+        // A resend from Slack is handled only if the first try failed or stalled.
+        if (!(await eventLog.claim(body.event_id))) return;
+        let okDone = true;
         try {
-          await handleReaction({
+          const who = await guard.check(body.event.user, config);
+          if (!who.ok) return; // outsiders and guests are ignored quietly
+          const r = await handleReaction({
             event: body.event,
             botUserId: body.authorizations?.[0]?.user_id,
             config,
@@ -104,8 +117,12 @@ export async function handleSlack({
             fetchImpl,
             lookupNames: (text) => namesFor(slack, text),
           });
+          okDone = r.status !== 'failed';
         } catch (e) {
+          okDone = false;
           log.error(e);
+        } finally {
+          await eventLog.finish(body.event_id, okDone);
         }
       },
     };
@@ -131,6 +148,7 @@ export async function handleSlack({
     if (cmd.mode === 'help') return json({ response_type: 'ephemeral', text: BUFFER_HELP });
 
     if (cmd.mode === 'form') {
+      if (!(await quickCheck(userId, config)).ok) return json({ response_type: 'ephemeral', text: NOT_ALLOWED });
       try {
         const view = buildUploadModal({ config, channelId, metadata: { channelId, responseUrl, userId } });
         await slack.views.open({ trigger_id: params.get('trigger_id'), view });
@@ -153,6 +171,7 @@ export async function handleSlack({
         ...ok(),
         background: async () => {
           try {
+            if (!(await guard.check(userId, config)).ok) { await say(NOT_ALLOWED); return; }
             await say(await saveTextIdea({ config, buffer: getBuffer(), clientKey, text: cmd.text }));
           } catch (e) {
             log.error(e);
@@ -167,6 +186,7 @@ export async function handleSlack({
       ...ok(),
       background: async () => {
         try {
+          if (!(await guard.check(userId, config)).ok) { await say(NOT_ALLOWED); return; }
           let message;
           try {
             message = await findLastUpload(slack, channelId, userId);
@@ -206,7 +226,12 @@ export async function handleSlack({
       ...ok(),
       background: async () => {
         try {
-          const body = await handleRetainer({ text, config: getConfig(), buffer: getBuffer() });
+          const config = getConfig();
+          if (!(await guard.check(userId, config)).ok) {
+            await reply({ slack, fetchImpl, responseUrl, userId, text: NOT_ALLOWED });
+            return;
+          }
+          const body = await handleRetainer({ text, config, buffer: getBuffer() });
           await reply({ slack, fetchImpl, responseUrl, userId, text: body.text, blocks: body.blocks });
         } catch (e) {
           log.error(e);
@@ -228,6 +253,12 @@ export async function handleSlack({
   if (payload.type === 'message_action' && payload.callback_id === SHORTCUT_ID) {
     try {
       const config = getConfig();
+      if (!(await quickCheck(payload.user?.id, config)).ok) {
+        return {
+          ...ok(),
+          background: () => reply({ slack, fetchImpl, responseUrl: payload.response_url, userId: null, text: NOT_ALLOWED }),
+        };
+      }
       const userNames = await namesFor(slack, payload.message?.text);
       const view = buildModal({
         config,

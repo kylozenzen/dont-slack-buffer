@@ -67,7 +67,7 @@ test('uploadFile sends tus headers and waits for processing assets', async () =>
 test('uploadFile explains a refusal', async () => {
   const { fetchImpl } = recorder([{ status: 413, json: { message: 'File too large' } }]);
   const b = createBufferClient({ apiKey: 'k', organizationId: ORG, fetchImpl });
-  await assert.rejects(b.uploadFile({ bytes: new Uint8Array([1]), filename: 'x.png' }), /x\.png: File too large/);
+  await assert.rejects(b.uploadFile({ bytes: new Uint8Array([1]), filename: 'x.png' }), /x\.png is too large for Buffer/);
 });
 
 test('listPosts builds the filter and follows pages', async () => {
