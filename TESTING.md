@@ -30,6 +30,14 @@ Tick each box when the result matches.
 - [ ] On a photo message → form shows the client, title and the file ticked → Save → idea in Buffer
 - [ ] Untick the file → Save → idea saved without it
 
+## 3b. Comments
+- [ ] `/buffer setup` → form opens, shows each of your Buffer accounts → turn on comment alerts, pick a default channel → Save → a DM says "Setup saved" and the channel gets a "comments will show up here" note
+- [ ] Have someone comment on one of your posts (or comment from a second account) → within ~5 minutes a card appears with their name, the comment, the post and a link
+- [ ] Wait another 5 minutes → the same comment is **not** posted again
+- [ ] `/buffer comments` → shows where comments go
+- [ ] `/buffer comments off` → no more cards; `/buffer comments here` in another channel → cards go there from now on
+- [ ] Pick a **private** channel the bot isn't in → the DM says to invite the bot
+
 ## 4. /retainer
 - [ ] `/retainer` → this month for every client
 - [ ] `/retainer me recap` → list of what went out this month

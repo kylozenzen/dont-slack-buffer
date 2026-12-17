@@ -11,6 +11,11 @@ import {
 } from './commands.js';
 import { allowEveryone, NOT_ALLOWED } from './guard.js';
 import { noEventLog } from './event-log.js';
+import { memorySettings, slackChannelsInUse } from './settings.js';
+import {
+  SETUP_ID, loadingView, errorView, setupView, parseSetup, validateSetup, describeRouting,
+} from './setup-modal.js';
+import { memoryCommentState, resetCommentState } from './comments.js';
 
 const ok = (body = '', contentType = 'text/plain') => ({ status: 200, body, contentType });
 const json = (obj) => ok(JSON.stringify(obj), 'application/json');
@@ -63,6 +68,7 @@ export async function reply({ slack, fetchImpl, responseUrl, userId, text, block
 export async function handleSlack({
   rawBody, headers, env, getConfig, getBuffer, slack, fetchImpl = globalThis.fetch, now = Date.now(), log = console,
   guard = allowEveryone, eventLog = noEventLog,
+  settings = memorySettings(), commentState = memoryCommentState(),
 }) {
   // Quick membership check for the 3-second paths; if Slack is slow, let it through.
   const quickCheck = (userId, config) => withTimeout(guard.check(userId, config), 900, { ok: true, reason: null });
@@ -146,6 +152,70 @@ export async function handleSlack({
     const cmd = parseBufferCommand(params.get('text'), config);
 
     if (cmd.mode === 'help') return json({ response_type: 'ephemeral', text: BUFFER_HELP });
+
+    if (cmd.mode === 'setup') {
+      if (!(await quickCheck(userId, config)).ok) return json({ response_type: 'ephemeral', text: NOT_ALLOWED });
+      let opened;
+      try {
+        opened = await slack.views.open({ trigger_id: params.get('trigger_id'), view: loadingView() });
+      } catch (e) {
+        log.error(e);
+        return json({ response_type: 'ephemeral', text: `:x: Couldn't open setup. ${e.data?.error || e.message}` });
+      }
+      return {
+        ...ok(),
+        background: async () => {
+          const viewId = opened.view?.id;
+          try {
+            const [current, bufferChannels] = await Promise.all([settings.get(), getBuffer().listChannels()]);
+            await slack.views.update({ view_id: viewId, hash: opened.view?.hash, view: setupView({ settings: current, bufferChannels }) });
+          } catch (e) {
+            log.error(e);
+            try { await slack.views.update({ view_id: viewId, view: errorView(`Couldn't load your Buffer channels. ${e.message}`) }); } catch { /* closed */ }
+          }
+        },
+      };
+    }
+
+    if (cmd.mode === 'comments') {
+      return {
+        ...ok(),
+        background: async () => {
+          try {
+            if (!(await guard.check(userId, config)).ok) { await say(NOT_ALLOWED); return; }
+            const current = await settings.get();
+            if (cmd.action === 'status') {
+              let bufferChannels = [];
+              try { bufferChannels = await getBuffer().listChannels(); } catch { /* names are optional */ }
+              await say(describeRouting(current, bufferChannels));
+              return;
+            }
+            if (cmd.action === 'off') {
+              current.comments.enabled = false;
+              await settings.save(current);
+              await say(':no_bell: Comment alerts are off. `/buffer comments here` turns them back on.');
+              return;
+            }
+            // here
+            const wasOn = current.comments.enabled;
+            current.comments.enabled = true;
+            current.comments.defaultChannel = channelId;
+            try {
+              await slack.chat.postMessage({ channel: channelId, text: ':speech_balloon: New comments on your social posts will show up in this channel.' });
+            } catch (e) {
+              await say(`:x: I can't post in this channel yet${e.data?.error === 'not_in_channel' || e.data?.error === 'channel_not_found' ? '. Run `/invite @Solo Kit` here first' : ` (${e.data?.error || e.message})`}, then try again.`);
+              return;
+            }
+            await settings.save(current);
+            if (!wasOn) await resetCommentState(commentState);
+            await say(`:white_check_mark: Comments will show up here, starting now. Use \`/buffer setup\` to send some accounts to other channels.`);
+          } catch (e) {
+            log.error(e);
+            await say(`:x: Couldn't change comment alerts. ${e.message}`);
+          }
+        },
+      };
+    }
 
     if (cmd.mode === 'form') {
       if (!(await quickCheck(userId, config)).ok) return json({ response_type: 'ephemeral', text: NOT_ALLOWED });
@@ -284,6 +354,47 @@ export async function handleSlack({
         }),
       };
     }
+  }
+
+  // ---- /buffer setup: saved -------------------------------------------------
+  if (payload.type === 'view_submission' && payload.view?.callback_id === SETUP_ID) {
+    const previous = await settings.get();
+    const next = parseSetup(payload.view, previous);
+    const invalid = validateSetup(next);
+    if (invalid) return json(invalid);
+    const userId = payload.user?.id;
+    return {
+      ...ok(),
+      background: async () => {
+        try {
+          await settings.save(next);
+          const turnedOn = !previous.comments.enabled && next.comments.enabled;
+          if (turnedOn) await resetCommentState(commentState);
+          const problems = [];
+          if (next.comments.enabled) {
+            for (const ch of slackChannelsInUse(next)) {
+              const changed = !slackChannelsInUse(previous).includes(ch) || turnedOn;
+              if (!changed) continue;
+              try {
+                await slack.chat.postMessage({ channel: ch, text: ':speech_balloon: New comments on your social posts will show up in this channel.' });
+              } catch (e) {
+                problems.push(`<#${ch}>: ${e.data?.error === 'not_in_channel' || e.data?.error === 'channel_not_found' ? 'invite the bot there with `/invite @Solo Kit`' : e.data?.error || e.message}`);
+              }
+            }
+          }
+          let bufferChannels = [];
+          try { bufferChannels = await getBuffer().listChannels(); } catch { /* names optional */ }
+          const lines = [':white_check_mark: Setup saved.', describeRouting(next, bufferChannels)];
+          if (problems.length) lines.push(`:warning: I couldn't post in:\n${problems.map((p) => `• ${p}`).join('\n')}`);
+          if (userId) await slack.chat.postMessage({ channel: userId, text: lines.join('\n\n') });
+        } catch (e) {
+          log.error(e);
+          if (userId) {
+            try { await slack.chat.postMessage({ channel: userId, text: `:x: Couldn't save setup. ${e.message}` }); } catch { /* nowhere to say it */ }
+          }
+        }
+      },
+    };
   }
 
   // ---- Send to Buffer: form submitted ----------------------------------------

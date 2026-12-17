@@ -4,7 +4,7 @@ import { fetchMonth, summarize, statusLine } from './retainer.js';
 
 const NEEDED = ['SLACK_BOT_TOKEN', 'SLACK_SIGNING_SECRET', 'BUFFER_API_KEY'];
 
-export async function checkReport({ env, getConfig, getBuffer, now = new Date(), version = '' }) {
+export async function checkReport({ env, getConfig, getBuffer, now = new Date(), version = '', settings = null }) {
   const lines = version ? [`Version ${version}`, ''] : [];
   let problems = 0;
 
@@ -41,6 +41,20 @@ export async function checkReport({ env, getConfig, getBuffer, now = new Date(),
   } catch (e) {
     lines.push(`✗ Buffer: ${e.message}`);
     return { ok: false, text: lines.join('\n') };
+  }
+
+  // Comment alerts (Buffer's engagement API is experimental and may depend on your plan)
+  try {
+    const recent = await buffer.listComments({ since: new Date(now.getTime() - 7 * 864e5).toISOString(), first: 10 });
+    lines.push(`✓ Buffer comments readable · ${recent.length} in the last 7 days (first page)`);
+  } catch (e) {
+    lines.push(`! Comments: Buffer didn't return them (${e.message}). Comment alerts won't work until this does.`);
+  }
+  if (settings) {
+    const st = await settings.get();
+    const c = st.comments;
+    const where = [c.defaultChannel, ...Object.values(c.byBufferChannel)].filter(Boolean).length;
+    lines.push(c.enabled ? `✓ Comment alerts on · ${where} Slack channel(s)` : '· Comment alerts off (turn on with /buffer setup)');
   }
 
   const range = monthRange(now, config.timezone);

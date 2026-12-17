@@ -239,5 +239,52 @@ export function createBufferClient({
     return posts;
   }
 
-  return { gql, org, listOrganizations, listTags, findTag, createIdea, uploadFile, listPosts };
+  // ---- Channels ---------------------------------------------------------
+  async function listChannels() {
+    const data = await gql(
+      `query Channels($input: ChannelsInput!) {
+        channels(input: $input) { id name displayName service isDisconnected isLocked }
+      }`,
+      { input: { organizationId: await org() } },
+    );
+    return data.channels || [];
+  }
+
+  async function postText(id) {
+    const data = await gql('query Post($input: PostInput!) { post(input: $input) { id text } }', { input: { id } });
+    return data.post?.text || '';
+  }
+
+  // ---- Comments (Buffer's engagement API, experimental) ---------------------
+  // Newest first. `since` = only comments published on the network at/after this time.
+  async function listComments({ since, first = 50, deadline } = {}) {
+    const input = { organizationId: await org(), engagementType: 'comment' };
+    if (since) input.filters = { publishedAt: { from: since } };
+    const out = [];
+    let after = null;
+    for (let page = 0; page < 3; page++) {
+      const data = await gql(
+        `query Comments($input: EngagementInboxByChannelIdsInput!, $first: Int, $after: String) {
+          engagementInboxByChannelIds(input: $input, first: $first, after: $after) {
+            edges { node {
+              __typename id text status publishedAt publicUrl channelId serviceType isOwnEngagement parentId
+              author { name username }
+              suggestions { text }
+              ... on Comment { postId }
+            } }
+            pageInfo { hasNextPage endCursor }
+          }
+        }`,
+        { input, first, after },
+        { deadline },
+      );
+      const conn = data.engagementInboxByChannelIds;
+      out.push(...(conn.edges || []).map((e) => e.node));
+      if (!conn.pageInfo?.hasNextPage) break;
+      after = conn.pageInfo.endCursor;
+    }
+    return out;
+  }
+
+  return { gql, org, listOrganizations, listTags, findTag, createIdea, uploadFile, listPosts, listChannels, postText, listComments };
 }

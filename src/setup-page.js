@@ -113,6 +113,7 @@ export function setupPage({ origin, env, version = '' }) {
       <li><code>/buffer your idea here</code> → saves a text idea right away.</li>
       <li><code>/buffer last</code> → saves the newest file you posted in that channel.</li>
       <li><strong>⋯ → Send to Buffer</strong> on a message → edit the title, date and platforms first.</li>
+      <li><code>/buffer setup</code> → choose which channel gets <strong>new comments</strong> on your social posts (or run <code>/buffer comments here</code> in a channel).</li>
       <li><code>/retainer</code> → posts delivered vs. promised this month per client. <code>/retainer acme recap</code> gives an invoice-ready list.</li>
     </ul>
     <p class="muted">Clients live in <code>clients.json</code> in your GitHub copy. Edit it on GitHub and Netlify redeploys on its own. Out of the box there's one client, “My own brand”, covering every channel in your Buffer.</p>

@@ -16,8 +16,12 @@ Free to run: Netlify's free plan and the Buffer API (included on every Buffer pl
 | `/buffer last` | Saves the newest file you posted in that channel. |
 | **⋯ → Send to Buffer** on a message | Same as 📌, but you can edit the title, date and platforms first. |
 | `/retainer` | Posts delivered vs. promised this month, per client. `/retainer acme recap` gives an invoice-ready list. |
+| `/buffer setup` | Choose which Slack channel gets **new comments on your social posts**, with a default plus one per Buffer account if you like. |
+| `/buffer comments here` | Quick version: send comments to this channel. `/buffer comments off` stops them. |
 
 Ideas are tagged by client (based on the Slack channel) and link back to the original Slack message.
+
+**Comments:** every 5 minutes the bot checks Buffer for new comments and posts each as a card (who, which network, the comment, which post, a link, and Buffer's suggested reply). This uses Buffer's engagement API, which is marked experimental, so Buffer may change it. Comments only appear for networks and plans where Buffer itself shows them in its Community tab.
 
 ---
 
@@ -93,6 +97,8 @@ After changing a setting, go to **Deploys → Trigger deploy**. Settings only ap
 | "This channel isn't linked to a client" | Add the channel ID to a client in `clients.json`, set `defaultClient`, or use `/buffer client-name …`. |
 | `/buffer` or 📌 does nothing at all | In your Slack app, open **App Manifest**, paste the manifest from your setup page, save, and reinstall if asked. |
 | "only works for members" | That person is a guest or from another company. See `allowGuests` / `allowedUsers`. |
+| No comment cards showing up | Run `/buffer comments` to see if alerts are on and where they go. Only comments posted *after* you switched alerts on appear. The check page shows whether Buffer is returning comments at all. |
+| "I couldn't post in" a channel | It's private: run `/invite @Solo Kit` there. |
 | Anything else | Check Netlify → Logs → Functions → slack, and run `/check?key=…`. |
 
 To test every feature once, follow `TESTING.md`.
@@ -103,7 +109,7 @@ To test every feature once, follow `TESTING.md`.
 - **Timing.** Slack needs an answer within 3 seconds. The bot answers right away, then finishes uploads in the background, and Netlify allows up to 30 seconds for that. Photos, PDFs and short clips are fine. Files you upload in the `/buffer` form are capped at 10 MB each by Slack, so for a bigger video, post it in a channel and react 📌.
 - **What counts as a post.** `/retainer` counts Buffer posts, so one update sent to three networks counts as three. Failed posts are flagged and not counted.
 - **Updating your copy.** Your GitHub copy doesn't update itself. To get new features, use GitHub's "Sync fork" if you forked it, or redeploy from this repo.
-- **Testing.** It's tested with mocked Slack and Buffer, and the 71 tests run on every deploy, so a broken edit to `clients.json` won't go live. See `TESTING.md` for the live checklist.
+- **Testing.** It's tested with mocked Slack and Buffer, and the 89 tests run on every deploy, so a broken edit to `clients.json` won't go live. See `TESTING.md` for the live checklist.
 - **Reliability.** If Slack resends an event, the bot uses Netlify's built-in storage to make sure a save is never lost or doubled.
 - **Logs.** If something fails, look in Netlify → **Logs → Functions → slack**.
 
@@ -112,9 +118,13 @@ To test every feature once, follow `TESTING.md`.
 netlify/functions/slack.mjs  Slack's endpoint (/slack): checks the signature, replies, then does the work
 netlify/functions/setup.mjs  The setup page (/)
 netlify/functions/check.mjs  /check?key=… setup report
+netlify/functions/comments-check.mjs  Every 5 minutes: new comments → Slack
 src/router.js                What happens for each kind of Slack request
 src/commands.js              /buffer
 src/reactions.js             📌 reactions
+src/comments.js              Comment checker + comment cards
+src/settings.js              Settings chosen in Slack (stored in Netlify Blobs)
+src/setup-modal.js           The /buffer setup form
 src/catcher.js               Send to Buffer form, Slack → plain text, file download/upload, idea
 src/retainer.js              /retainer
 src/buffer.js                Buffer API client (GraphQL + uploads)

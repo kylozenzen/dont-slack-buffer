@@ -45,6 +45,7 @@ export function buildManifest(origin) {
         bot: [
           'commands',
           'chat:write',
+          'chat:write.public',
           'files:read',
           'users:read',
           'reactions:read',

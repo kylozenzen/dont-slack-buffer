@@ -10,6 +10,8 @@ export const BUFFER_HELP = [
   '*/buffer your idea here* — save a text idea right away',
   '*/buffer acme your idea here* — same, for a specific client',
   '*/buffer last* — save the newest file you posted in this channel',
+  '*/buffer setup* — choose where comments from your social posts show up',
+  '*/buffer comments here* · */buffer comments off* · */buffer comments* — quick comment-alert controls',
   'Or react :pushpin: to any message.',
 ].join('\n');
 
@@ -19,6 +21,10 @@ export function parseBufferCommand(text, config) {
   const lower = t.toLowerCase();
   if (lower === 'help' || lower === '?') return { mode: 'help' };
   if (lower === 'last') return { mode: 'last' };
+  if (lower === 'setup' || lower === 'settings') return { mode: 'setup' };
+  if (lower === 'comments' || lower === 'comments status') return { mode: 'comments', action: 'status' };
+  if (lower === 'comments here' || lower === 'comments on') return { mode: 'comments', action: 'here' };
+  if (lower === 'comments off') return { mode: 'comments', action: 'off' };
   const [first, ...rest] = t.split(/\s+/);
   const key = first.toLowerCase();
   if (config.clients[key] && rest.length) return { mode: 'text', clientKey: key, text: t.slice(first.length).trim() };
