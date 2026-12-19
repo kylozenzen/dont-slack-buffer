@@ -16,6 +16,8 @@ function retryAfterMs(res) {
   return Number.isFinite(n) && n > 0 ? n * 1000 : null;
 }
 
+export const RECONNECT = 'Buffer signed this workspace out. Run /buffer connect in Slack to connect Buffer again.';
+
 // Plain-English fixes for the errors people will actually hit.
 export function friendlyStatus(status, what = 'request') {
   if (status === 401) {
@@ -34,22 +36,33 @@ export function friendlyStatus(status, what = 'request') {
 
 export function createBufferClient({
   apiKey,
+  // For Buffer sign-in (OAuth): async ({ refresh }) => access token. Used instead of apiKey.
+  getToken = null,
   organizationId,
   fetchImpl = globalThis.fetch,
   sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
 }) {
-  if (!apiKey) throw new BufferError('Missing Buffer API key.');
+  if (!apiKey && !getToken) throw new BufferError("Buffer isn't connected yet. Run /buffer connect in Slack.");
+  const token = async (refresh = false) => (getToken ? getToken({ refresh }) : apiKey);
 
   // Retries Buffer being busy (429) or briefly down (5xx), at most twice, without blowing
   // the function's time limit. Anything else comes back as a plain-English error.
   async function send(url, init, { deadline } = {}) {
+    let refreshed = null;
     for (let attempt = 0; ; attempt++) {
       let res;
       try {
-        res = await fetchImpl(url, init);
+        const headers = { ...init.headers, Authorization: `Bearer ${refreshed || await token()}` };
+        res = await fetchImpl(url, { ...init, headers });
       } catch (e) {
         if (attempt < 2 && timeLeft(deadline) > 4000) { await sleep(800 * (attempt + 1)); continue; }
         throw new BufferError(`Couldn't reach Buffer (${e.message}). Try again in a minute.`);
+      }
+      // Buffer sign-in tokens last about an hour: on a 401, refresh once and try again.
+      if (res.status === 401 && getToken && !refreshed) {
+        refreshed = await token(true);
+        attempt--;
+        continue;
       }
       const retryable = res.status === 429 || res.status >= 500;
       if (retryable && attempt < 2) {
@@ -60,13 +73,10 @@ export function createBufferClient({
     }
   }
 
-  async function gql(query, variables = {}, opts = {}) {
+  async function gql(query, variables = {}, opts = {}, retried = false) {
     const res = await send(GQL_ENDPOINT, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query, variables }),
     }, opts);
     let body;
@@ -77,7 +87,11 @@ export function createBufferClient({
     }
     if (body.errors?.length) {
       const codes = body.errors.map((e) => e.extensions?.code).filter(Boolean);
-      if (codes.includes('UNAUTHENTICATED')) throw new BufferError(friendlyStatus(401));
+      if (codes.includes('UNAUTHENTICATED') && getToken && !retried) {
+        await token(true);
+        return gql(query, variables, opts, true);
+      }
+      if (codes.includes('UNAUTHENTICATED')) throw new BufferError(getToken ? RECONNECT : friendlyStatus(401));
       if (codes.includes('FORBIDDEN')) throw new BufferError(friendlyStatus(403));
       throw new BufferError(`Buffer API: ${body.errors.map((e) => e.message).join('; ')}`);
     }
@@ -170,7 +184,6 @@ export function createBufferClient({
     const res = await send(UPLOAD_ENDPOINT, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${apiKey}`,
         'Tus-Resumable': '1.0.0',
         'Content-Type': 'application/offset+octet-stream',
         'Upload-Length': String(bytes.byteLength),

@@ -4,7 +4,16 @@ Run this once after setup, and again after any big update. It takes about 10 min
 
 Tick each box when the result matches.
 
-## 0. Setup
+## 0a. Shared bot (hosted mode only)
+- [ ] Home page shows **Add to Slack**; `/privacy` loads
+- [ ] Add to Slack → Allow → "Installed in …" page with **Connect Buffer**, and a DM from the bot
+- [ ] Connect Buffer → Buffer sign-in → "Buffer connected" page, and a ✅ DM naming your Buffer organization
+- [ ] `/buffer setup` says Buffer connected; `/buffer clients` lists one client; `/buffer client add` opens the form with your Buffer channels and saves
+- [ ] Open the Connect Buffer link in a private window → "That link expired" (it's tied to your browser)
+- [ ] `/check?key=…` lists your workspace with "Buffer: …"
+- [ ] Uninstall from a test workspace → it disappears from `/check`
+
+## 0. Setup (own copy)
 - [ ] `https://YOUR-SITE.netlify.app` shows ✓ for Buffer key, Slack bot token and Slack signing secret
 - [ ] `/check?key=…` ends with **All set.**
 

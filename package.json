@@ -1,6 +1,6 @@
 {
   "name": "dont-slack-buffer",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "description": "Slack tools for solo creators on the Buffer API: Send to Buffer (message shortcut) and /retainer. Runs on Netlify Functions.",
   "type": "module",

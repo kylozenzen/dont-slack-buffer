@@ -1,7 +1,20 @@
 // The Slack app definition. The setup page fills in each person's own site address,
 // so nobody has to edit JSON by hand.
+export const BOT_SCOPES = [
+  'commands',
+  'chat:write',
+  'chat:write.public',
+  'files:read',
+  'users:read',
+  'reactions:read',
+  'reactions:write',
+  'channels:history',
+  'groups:history',
+];
+
 export function buildManifest(origin) {
-  const url = `${origin.replace(/\/$/, '')}/slack`;
+  const base = origin.replace(/\/$/, '');
+  const url = `${base}/slack`;
   return {
     display_information: {
       name: 'Solo Kit',
@@ -41,22 +54,12 @@ export function buildManifest(origin) {
       ],
     },
     oauth_config: {
-      scopes: {
-        bot: [
-          'commands',
-          'chat:write',
-          'chat:write.public',
-          'files:read',
-          'users:read',
-          'reactions:read',
-          'reactions:write',
-          'channels:history',
-          'groups:history',
-        ],
-      },
+      // Used by "Add to Slack" when this copy runs as a shared, hosted bot.
+      redirect_urls: [`${base}/slack/oauth`],
+      scopes: { bot: BOT_SCOPES },
     },
     settings: {
-      event_subscriptions: { request_url: url, bot_events: ['reaction_added'] },
+      event_subscriptions: { request_url: url, bot_events: ['reaction_added', 'app_uninstalled', 'tokens_revoked'] },
       interactivity: { is_enabled: true, request_url: url },
       org_deploy_enabled: false,
       socket_mode_enabled: false,

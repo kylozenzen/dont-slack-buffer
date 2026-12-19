@@ -4,7 +4,10 @@ A Slack bot for solo creators and freelancers who run social on Buffer. When som
 
 [![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/kylozenzen/dont-slack-buffer)
 
-Free to run: Netlify's free plan and the Buffer API (included on every Buffer plan) cover it. Each person deploys their own copy, so your Slack messages and Buffer key never touch anyone else's server.
+**Two ways to use it**
+
+- **Add to Slack (easiest).** If someone runs a shared copy, you click *Add to Slack*, sign in to Buffer, and you're done. No Netlify, no API keys. Running that shared copy is covered in [HOSTING.md](HOSTING.md).
+- **Run your own copy (advanced).** Deploy it to your own Netlify with the button above. Your Slack messages and Buffer key never touch anyone else's server, and you get comment alerts (they need a personal Buffer API key). Free on Netlify's free plan. Steps below.
 
 ## What it does
 
@@ -17,7 +20,9 @@ Free to run: Netlify's free plan and the Buffer API (included on every Buffer pl
 | **⋯ → Send to Buffer** on a message | Same as 📌, but you can edit the title, date and platforms first. |
 | `/retainer` | Posts delivered vs. promised this month, per client. `/retainer acme recap` gives an invoice-ready list. |
 | `/buffer setup` | Choose which Slack channel gets **new comments on your social posts**, with a default plus one per Buffer account if you like. |
-| `/buffer comments here` | Quick version: send comments to this channel. `/buffer comments off` stops them. |
+| `/buffer comments here` | Quick version: send comments to this channel. `/buffer comments off` stops them. *(Own copy only, for now.)* |
+| `/buffer clients` · `/buffer client add` | *(Shared bot)* Set up clients right in Slack: their Slack channels, Buffer channels or tag, and posts per month. |
+| `/buffer connect` · `/buffer org` | *(Shared bot)* Connect or reconnect Buffer, and pick which Buffer organization to use. |
 
 Ideas are tagged by client (based on the Slack channel) and link back to the original Slack message.
 
@@ -25,7 +30,7 @@ Ideas are tagged by client (based on the Slack channel) and link back to the ori
 
 ---
 
-## Set up your own (about 15 minutes, all in the browser)
+## Run your own copy (about 15 minutes, all in the browser)
 
 1. **Click "Deploy to Netlify"** above. Netlify copies this project to your GitHub and asks for:
    - `BUFFER_API_KEY`: create one at publish.buffer.com/settings/api.
@@ -120,6 +125,14 @@ netlify/functions/setup.mjs  The guided setup page (/)
 netlify/functions/status.mjs Live setup checks behind the page (/status)
 netlify/functions/check.mjs  /check?key=… setup report
 netlify/functions/comments-check.mjs  Every 5 minutes: new comments → Slack
+netlify/functions/slack-install.mjs   Shared bot: Add to Slack (/slack/install, /slack/oauth)
+netlify/functions/buffer-connect.mjs  Shared bot: Connect Buffer (/buffer/connect, /buffer/callback)
+netlify/functions/privacy.mjs         Privacy page (/privacy)
+src/slack-entry.js           Finds the workspace for each Slack request (shared bot) or uses env vars (own copy)
+src/tenant.js, src/hosted.js Per-workspace tools, and the shared bot's extra commands + client form
+src/web.js, src/pages.js     Install / connect flows and the public pages
+src/buffer-oauth.js          Buffer sign-in and token refresh
+src/crypto.js, src/installations.js  Token encryption and per-workspace records
 src/router.js                What happens for each kind of Slack request
 src/commands.js              /buffer
 src/reactions.js             📌 reactions

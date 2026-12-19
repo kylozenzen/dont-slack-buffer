@@ -4,6 +4,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { setupStatus } from '../../src/health.js';
 import { getBuffer, getSlack } from '../../src/runtime.js';
 import { openStores } from '../../src/stores.js';
+import { isHosted } from '../../src/tenant.js';
 import pkg from '../../package.json' with { type: 'json' };
 
 const same = (a, b) => {
@@ -13,6 +14,9 @@ const same = (a, b) => {
 };
 
 export default async (req) => {
+  if (isHosted()) {
+    return new Response(JSON.stringify({ hosted: true, version: pkg.version }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+  }
   const given = new URL(req.url).searchParams.get('key') || '';
   const detailed = Boolean(process.env.CHECK_KEY) && same(given, process.env.CHECK_KEY);
   const { settings, health } = openStores();

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.0 — Add to Slack
+- **One shared bot anyone can install.** A home page with an *Add to Slack* button, then *Connect Buffer* with Buffer's own sign-in. Installers never touch Netlify, GitHub or API keys. Owner setup is in HOSTING.md.
+- **Buffer sign-in (OAuth with PKCE).** Tokens refresh on their own; only one refresh runs at a time, because reusing a spent refresh token signs the workspace out. If Buffer does sign a workspace out, every message says to run `/buffer connect`.
+- **Every workspace is kept apart:** its own encrypted tokens, clients, settings and history.
+- **Clients set up in Slack:** `/buffer clients`, `/buffer client add`, `/buffer client edit KEY`, `/buffer client remove KEY`. No JSON.
+- `/buffer connect`, `/buffer disconnect`, `/buffer org` (pick a Buffer organization when you have several).
+- Welcome DM after install, privacy page, and uninstalling deletes everything for that workspace.
+- `/check?key=…` becomes an owner view: workspaces, Buffer status, client counts. No tokens shown.
+- If Slack's per-minute reading limit is hit, 📌 now says to wait a minute instead of failing silently.
+- Comment alerts aren't in the shared bot yet: Buffer doesn't give app clients comment access. Your own copy still has them.
+- Running your own copy works exactly as before. Hosted mode only turns on when `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET` and `ENCRYPTION_KEY` are all set.
+
 ## 0.6.0 — Guided setup
 - **The setup page is now a guided, live checklist.** Each step is checked for real, not just "is a value set": the Buffer key works, the Slack token works (and which workspace it's in), the Slack app has every permission this version needs, and Slack has actually reached the bot. Steps tick themselves off while the page is open.
 - **Spots an out-of-date Slack app.** If your Slack app was made from an older manifest, the page says exactly what's missing and links straight to *your* app's App Manifest and Reinstall pages.

@@ -51,7 +51,10 @@ export async function handleReaction({ event, botUserId, config, buffer, slack, 
   try {
     message = await fetchMessage(slack, channel, ts);
   } catch (e) {
-    await tell(slack, channel, event.user, `:x: I can't read that channel yet. Run \`/invite @Solo Kit\` there, then react again. (${e.data?.error || e.message})`);
+    const limited = e.code === 'slack_webapi_rate_limited_error' || e.data?.error === 'ratelimited';
+    await tell(slack, channel, event.user, limited
+      ? ":hourglass: Slack only lets this bot read about one message a minute in your workspace. Give it a minute, then remove and re-add the reaction."
+      : `:x: I can't read that channel yet. Run \`/invite @Solo Kit\` there, then react again. (${e.data?.error || e.message})`);
     return { status: 'no-access' };
   }
   if (!message) {

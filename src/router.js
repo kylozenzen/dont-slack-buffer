@@ -38,12 +38,12 @@ async function namesFor(slack, text) {
   return names;
 }
 
-let cachedBotUserId = null;
+const botIds = new WeakMap(); // one bot per workspace in hosted mode
 async function botUserId(slack) {
-  if (!cachedBotUserId) {
-    try { cachedBotUserId = (await slack.auth.test()).user_id; } catch { /* dedupe just won't apply */ }
+  if (!botIds.has(slack)) {
+    try { botIds.set(slack, (await slack.auth.test()).user_id); } catch { return null; /* dedupe just won't apply */ }
   }
-  return cachedBotUserId;
+  return botIds.get(slack);
 }
 
 // Ephemeral note back where the person was, or a DM if that doesn't work.
@@ -69,6 +69,8 @@ export async function handleSlack({
   rawBody, headers, env, getConfig, getBuffer, slack, fetchImpl = globalThis.fetch, now = Date.now(), log = console,
   guard = allowEveryone, eventLog = noEventLog,
   settings = memorySettings(), commentState = memoryCommentState(),
+  // Hosted mode adds commands (/buffer connect, clients…) and forms of its own.
+  extensions = null,
 }) {
   // Quick membership check for the 3-second paths; if Slack is slow, let it through.
   const quickCheck = (userId, config) => withTimeout(guard.check(userId, config), 900, { ok: true, reason: null });
@@ -148,6 +150,10 @@ export async function handleSlack({
       config = getConfig();
     } catch (e) {
       return json({ response_type: 'ephemeral', text: `:x: ${e.message}` });
+    }
+    if (extensions?.bufferCommand) {
+      const handled = await extensions.bufferCommand({ text: params.get('text') || '', params, config, say, quickCheck });
+      if (handled) return handled;
     }
     const cmd = parseBufferCommand(params.get('text'), config);
 
@@ -354,6 +360,11 @@ export async function handleSlack({
         }),
       };
     }
+  }
+
+  if (extensions?.interaction) {
+    const handled = await extensions.interaction({ payload });
+    if (handled) return handled;
   }
 
   // ---- /buffer setup: saved -------------------------------------------------
