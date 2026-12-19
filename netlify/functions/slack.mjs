@@ -11,7 +11,7 @@ export default async (req, context) => {
 
   const slack = getSlack();
   guard ||= createGuard(slack);
-  const { settings, commentState, eventLog } = openStores();
+  const { settings, commentState, eventLog, health } = openStores();
   const rawBody = await req.text();
   const result = await handleSlack({
     rawBody,
@@ -32,6 +32,8 @@ export default async (req, context) => {
 
   // Answer Slack now; keep working on uploads / Buffer calls after the reply goes out.
   if (result.background) context.waitUntil(result.background());
+  // A request that passed the signature check proves Slack can reach the bot (shown on the setup page).
+  if (result.status !== 401 && !rawBody.includes('"url_verification"')) context.waitUntil(health.slackReached());
 
   return new Response(result.body, {
     status: result.status,

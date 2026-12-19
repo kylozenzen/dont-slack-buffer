@@ -4,6 +4,7 @@ import { getStore } from '@netlify/blobs';
 import { createSettings, memorySettings } from './settings.js';
 import { createCommentState, memoryCommentState } from './comments.js';
 import { createEventLog, noEventLog } from './event-log.js';
+import { createHealthLog, memoryHealthLog } from './health.js';
 
 function store(name) {
   try {
@@ -21,5 +22,6 @@ export function openStores() {
     settings: app ? createSettings(app) : memorySettings(),
     commentState: app ? createCommentState(app) : memoryCommentState(),
     eventLog: events ? createEventLog(events) : noEventLog,
+    health: app ? createHealthLog(app) : memoryHealthLog(),
   };
 }

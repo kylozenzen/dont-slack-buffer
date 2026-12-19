@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 — Guided setup
+- **The setup page is now a guided, live checklist.** Each step is checked for real, not just "is a value set": the Buffer key works, the Slack token works (and which workspace it's in), the Slack app has every permission this version needs, and Slack has actually reached the bot. Steps tick themselves off while the page is open.
+- **Spots an out-of-date Slack app.** If your Slack app was made from an older manifest, the page says exactly what's missing and links straight to *your* app's App Manifest and Reinstall pages.
+- Links go to your own Slack app pages (OAuth, Basic Information, App Manifest) and your Netlify settings and deploys.
+- New `/status` endpoint behind the page. Without your `CHECK_KEY` it only says what works; with it, it also shows your workspace and Buffer account names.
+
 ## 0.5.0 — Comments in Slack
 - **New comments on your social posts show up in Slack.** Every 5 minutes the bot asks Buffer for new comments and posts each one as a card: who, which network, what they said, which post, a link, and Buffer's suggested reply. Uses Buffer's new engagement API (experimental). Read-only for now; Reply buttons are next.
 - **`/buffer setup`**: pick where comments go, all inside Slack. One default channel, plus an optional channel per Buffer account (e.g. a client's comments to their own channel).

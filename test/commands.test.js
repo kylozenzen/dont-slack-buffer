@@ -133,15 +133,14 @@ test('manifest: every command and request points at this site; manifest.json sta
   assert.deepEqual(onDisk, buildManifest('https://YOUR-SITE.netlify.app'));
 });
 
-test('setup page shows progress, never secret values, and escapes the address', () => {
-  const html = setupPage({ origin: 'https://a.netlify.app', env: { BUFFER_API_KEY: 'super-secret-key', SLACK_BOT_TOKEN: 'xoxb-secret' } });
-  assert.ok(!html.includes('super-secret-key'));
-  assert.ok(!html.includes('xoxb-secret'));
-  assert.match(html, /✓ Buffer key/);
-  assert.match(html, /○ Slack signing secret/);
+test('setup page never includes secret values and escapes the address', () => {
+  const env = { BUFFER_API_KEY: 'super-secret-key', SLACK_BOT_TOKEN: 'xoxb-secret', SLACK_SIGNING_SECRET: 'sig-secret', CHECK_KEY: 'pw' };
+  const html = setupPage({ origin: 'https://a.netlify.app', env, version: '0.6.0' });
+  for (const secret of Object.values(env)) assert.ok(!html.includes(secret), secret);
   assert.match(html, /manifest_json=/);
   const evil = setupPage({ origin: 'https://a"><script>x</script>', env: {} });
   assert.ok(!evil.includes('<script>x</script>'));
+  assert.ok(!evil.includes('</script><script>'));
 });
 
 test('Buffer org: found automatically with one org, explained with several', async () => {

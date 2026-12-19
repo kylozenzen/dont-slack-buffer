@@ -36,7 +36,7 @@ Ideas are tagged by client (based on the Slack channel) and link back to the ori
    - **Run the check.** It confirms Slack, Buffer and your clients are all connected.
 3. **In Slack**, run `/invite @Solo Kit` in a channel and react 📌 to something.
 
-The setup page shows ✓ for each setting as you add it. It never shows the values themselves.
+The setup page is a live checklist: it tests each step (Buffer key, Slack token, Slack app permissions, Slack reaching the bot) and ticks it off while you work, with links straight to your own Slack app's pages. It never shows your keys or tokens.
 
 ## Your clients (`clients.json`)
 
@@ -109,14 +109,15 @@ To test every feature once, follow `TESTING.md`.
 - **Timing.** Slack needs an answer within 3 seconds. The bot answers right away, then finishes uploads in the background, and Netlify allows up to 30 seconds for that. Photos, PDFs and short clips are fine. Files you upload in the `/buffer` form are capped at 10 MB each by Slack, so for a bigger video, post it in a channel and react 📌.
 - **What counts as a post.** `/retainer` counts Buffer posts, so one update sent to three networks counts as three. Failed posts are flagged and not counted.
 - **Updating your copy.** Your GitHub copy doesn't update itself. To get new features, use GitHub's "Sync fork" if you forked it, or redeploy from this repo.
-- **Testing.** It's tested with mocked Slack and Buffer, and the 89 tests run on every deploy, so a broken edit to `clients.json` won't go live. See `TESTING.md` for the live checklist.
+- **Testing.** It's tested with mocked Slack and Buffer, and the 96 tests run on every deploy, so a broken edit to `clients.json` won't go live. See `TESTING.md` for the live checklist.
 - **Reliability.** If Slack resends an event, the bot uses Netlify's built-in storage to make sure a save is never lost or doubled.
 - **Logs.** If something fails, look in Netlify → **Logs → Functions → slack**.
 
 ## Files
 ```
 netlify/functions/slack.mjs  Slack's endpoint (/slack): checks the signature, replies, then does the work
-netlify/functions/setup.mjs  The setup page (/)
+netlify/functions/setup.mjs  The guided setup page (/)
+netlify/functions/status.mjs Live setup checks behind the page (/status)
 netlify/functions/check.mjs  /check?key=… setup report
 netlify/functions/comments-check.mjs  Every 5 minutes: new comments → Slack
 src/router.js                What happens for each kind of Slack request
